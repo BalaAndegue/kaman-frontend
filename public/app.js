@@ -274,7 +274,7 @@ const signatureIA = (r) => h("p", { class: "note" }, r.redacteur === "modèle lo
 async function pageDossiers() {
   const [dossiers, demandes] = await Promise.all([api("GET", "/dossiers"), api("GET", "/exceptions")]);
   const superviseur = moi.role === "superviseur";
-  return h("section", {}, h("h1", {}, "Dossiers du service"),
+  return h("section", {}, h("h1", {}, superviseur ? "Dossiers du service" : "Mes dossiers"),
     h("p", { class: "chapeau" }, superviseur ? "Vous validez les accès, vous ne lisez pas les dossiers."
       : "Les usagers apparaissent sous pseudonyme. Ouvrir un dossier laisse une trace que l'usager peut lire."),
     superviseur && h("div", { class: "actions" }, bouton("Purger les dossiers expirés", async () => {
@@ -407,7 +407,7 @@ function pageIA() {
 // --- Attaques simulées ---
 
 function pageAttaques() {
-  const vol = h("div"), journal = h("div"), reseau = h("div");
+  const vol = h("div"), journal = h("div"), reseau = h("div"), dossier = h("div");
   return h("section", {}, h("h1", {}, "Attaques simulées"),
     h("article", { class: "carte" }, h("h2", {}, "1. Voler la base de données"),
       h("p", {}, "On copie le vrai fichier donnees.db et on y cherche une valeur que vous venez de saisir."),
@@ -431,6 +431,13 @@ function pageAttaques() {
           h("p", { class: r.apres.integre ? "sceau" : "sceau rompu" }, r.apres.integre ? "Falsification non détectée."
             : `Falsification détectée : le sceau est rompu à la ligne ${r.apres.rupture}.`));
       }, "principal"), journal),
+    moi.role === "agent" && h("article", { class: "carte" }, h("h2", {}, "Ouvrir le dossier d'un collègue"),
+      h("p", {}, "Votre liste ne montre que vos dossiers. Ici, on suppose que vous avez obtenu l'identifiant d'un autre."),
+      bouton("Tenter l'accès", async () => {
+        const d = await api("POST", "/demo/dossier-d-un-autre");
+        try { await lireDossier(d, "traiter_demande"); dossier.replaceChildren(h("p", { class: "sceau rompu" }, "Accès obtenu.")); }
+        catch (e) { dossier.replaceChildren(h("p", { class: "sceau" }, `Refusé : ${e.message}. `, h("span", { class: "pseudo" }, d.pseudonyme), " verra cette tentative dans son journal.")); }
+      }, "principal"), dossier),
     h("article", { class: "carte" }, h("h2", {}, "3. Écouter le réseau"),
       canal ? [h("p", {}, `La liaison avec ${local.serveur} est en HTTP, sans TLS. Voici ce qu'un espion capte.`),
         bouton("Montrer le dernier échange", async () => {
