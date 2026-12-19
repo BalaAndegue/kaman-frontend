@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 
 PUBLIC = Path(__file__).resolve().parent / "public"
 TAILLE_MAX = 512 * 1024
-CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; "
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; font-src 'self'; "
        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 
 

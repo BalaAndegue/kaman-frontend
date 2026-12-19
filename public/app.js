@@ -1,5 +1,6 @@
 import { Canal } from "./canal.js";
-import { chiffrer, dechiffrer, maClePublique } from "./crypto.js";
+import { apercu, chiffrer, dechiffrer, maClePublique } from "./crypto.js";
+import { deB64, graine, tissu } from "./tissu.js";
 
 const $ = (id) => document.getElementById(id);
 let config, moi, onglet, canal, local, minuteries = [];
@@ -76,9 +77,22 @@ async function lireDossier(d, finalite = "") {
   return { valeurs, secondes: r.secondes };
 }
 
-const fiche = (regle, valeurs) => h("dl", {}, Object.keys(regle.champs).map((c) => [
+const fiche = (regle, valeurs, id = "") => h("dl", { class: "fiche" }, Object.keys(regle.champs).map((c) => [
   h("dt", {}, regle.champs[c].libelle),
-  c in valeurs ? h("dd", {}, valeurs[c]) : h("dd", { class: "masque" }, "masqué")]));
+  c in valeurs ? h("dd", { class: "clair" }, valeurs[c])
+    : h("dd", { class: "masque" }, tissu(graine(id + c), { cote: 26 }), h("span", {}, "masqué"))]));
+
+// Étoffe qui se retisse à chaque frappe, à partir du vrai chiffré de la saisie.
+function etoffeVivante(saisie, options) {
+  const t = tissu(new Uint8Array(), options);
+  let tour = 0;
+  const suivre = async () => {
+    const n = ++tour, o = saisie.value ? await apercu(saisie.value) : new Uint8Array();
+    if (n === tour) { t.retisser(o); t.classList.toggle("vide", !o.length); }
+  };
+  saisie.addEventListener("input", suivre); saisie.addEventListener("change", suivre); suivre();
+  return t;
+}
 
 // --- Connexion ---
 
@@ -89,15 +103,13 @@ function pageConnexion() {
     await api("POST", "/connexion", { identifiant: ident.value.trim(), mot_de_passe: passe.value });
     moi = await api("GET", "/moi"); onglet = null; afficher();
   };
+  const mot = h("input", { value: "Mes données", maxlength: 60, autocomplete: "off", spellcheck: "false" });
   return h("div", { class: "accueil" },
-    h("section", {},
+    h("section", { class: "vitrine" },
       h("h1", {}, "Mes données restent les miennes"),
-      h("p", { class: "chapeau" }, "Confiez à un service public ce dont il a besoin, rien de plus, et voyez qui l'a consulté."),
-      h("ul", { class: "principes" },
-        h("li", {}, "Vos informations sont chiffrées dans votre navigateur, avant l'envoi."),
-        h("li", {}, "Chaque agent ne voit que les champs utiles à sa tâche."),
-        h("li", {}, "Chaque accès, accordé ou refusé, apparaît dans votre journal."))),
-    h("section", { class: "carte" },
+      etoffeVivante(mot, { cote: 64, classe: "grande", titre: "Étoffe dessinée à partir du chiffré du mot saisi" }),
+      h("label", { class: "essai" }, "Écrivez un mot. Au-dessus, ce qu'en reçoit le serveur.", mot)),
+    h("section", { class: "entree" },
       h("h2", {}, "Connexion"),
       h("form", { onsubmit: agir(entrer) },
         h("label", {}, "Identifiant", ident), h("label", {}, "Mot de passe", passe),
@@ -107,7 +119,11 @@ function pageConnexion() {
             await entrer();
           }))),
       h("p", { class: "note" }, "Création de compte : identifiant en minuscules, mot de passe de 12 caractères au moins."),
-      config.demo && h("p", { class: "note" }, "Démonstration : amina et joseph (usagers), paul et claire (agents), sophie (superviseure), daniel et esther (université). Données fictives.")));
+      config.demo && h("div", { class: "demo" }, h("h3", {}, "Démonstration, données fictives"),
+        config.comptes_demo.map((c) => bouton(`${c.identifiant}`, async () => {
+          ident.value = c.identifiant; passe.value = config.mot_de_passe_demo; await entrer();
+        }, "compte " + c.role)),
+        h("p", { class: "note" }, "amina, joseph : usagers. paul, claire, daniel : agents. sophie, esther : superviseures."))));
 }
 
 // --- Usager ---
@@ -167,7 +183,7 @@ async function pageRecus() {
       const regle = regleDe(p), d = { id: p.dossier_id }, zone = h("div");
       const ouvrir = async () => {
         const { valeurs } = await lireDossier(d);
-        zone.replaceChildren(fiche(regle, valeurs), p.modifier ? formulaireCorrection(d, regle, p.champs, ouvrir) : "");
+        zone.replaceChildren(fiche(regle, valeurs, d.id), p.modifier ? formulaireCorrection(d, regle, p.champs, ouvrir) : "");
       };
       return h("article", { class: "carte" }, h("h2", {}, `Dossier de ${p.proprietaire}`),
         h("p", { class: "note" }, `${regle.libelle}. Accès jusqu'au ${jour(p.expire_le)}. ${p.proprietaire} voit chacune de vos consultations.`),
@@ -191,6 +207,9 @@ function formulaireCorrection(d, regle, champs, recharger) {
       h("button", { class: "principal" }, "Enregistrer la correction")));
 }
 
+const rangee = (etiquette) => h("div", { class: "rangee" }, etiquette,
+  etoffeVivante(etiquette.querySelector("input, select"), { cote: 24, classe: "recu" }));
+
 function pageNouvelleDemande() {
   const service = h("select", {}, Object.values(config.regles).map((r) => h("option", { value: r.service }, r.libelle)));
   const zone = h("div");
@@ -208,26 +227,42 @@ function pageNouvelleDemande() {
           h("dt", {}, "Sous-traitant"), h("dd", {}, `${r.sous_traitance.destinataire} : des effectifs anonymisés seulement (${r.sous_traitance.finalite.toLowerCase()}).`),
           h("dt", {}, "Durée"), h("dd", {}, `${r.conservation_jours} jours`),
           h("dt", {}, "Vos droits"), h("dd", {}, "Consulter, corriger, partager, effacer, suivre les accès, saisir l'Autorité de protection des données."))),
-      h("form", { class: "carte", onsubmit: agir(async (ev) => {
-        const f = new FormData(ev.target), id = crypto.randomUUID(), champs = {};
-        for (const [c, v] of f) if (c in r.champs || c === "religion") champs[c] = await chiffrer(config.cle_coffre, id, c, v.trim());
-        await api("POST", "/dossiers", { id, service: r.service, regle_version: r.version, consentement: f.has("consentement"), champs });
-        onglet = "demandes"; await afficher(); dire("Demande déposée. Le serveur n'a reçu que des valeurs chiffrées.");
+      h("form", { class: "carte metier", onsubmit: agir(async (ev) => {
+        ev.target.classList.add("part");
+        try { await deposer(ev.target); } catch (e) { ev.target.classList.remove("part"); throw e; }
       }) },
-        Object.entries(r.champs).map(([c, def]) => champSaisie(c, def)),
+        h("div", { class: "entetes" }, h("span", {}, "Vous écrivez"), h("span", {}, "Le serveur reçoit")),
+        Object.entries(r.champs).map(([c, def]) => rangee(champSaisie(c, def))),
         consent && h("label", { class: "case" }, h("input", { type: "checkbox", name: "consentement" }),
           "J'accepte ce traitement. Je pourrai retirer mon accord à tout moment."),
         h("div", { class: "actions" }, h("button", { class: "principal" }, "Chiffrer et déposer"),
           config.demo && bouton("Test : ajouter un champ « religion »", (ev) => {
-            ev.currentTarget.parentElement.before(champSaisie("religion", { libelle: "Religion (champ non prévu)" }));
+            ev.currentTarget.parentElement.before(rangee(champSaisie("religion", { libelle: "Religion (champ non prévu)" })));
             ev.currentTarget.remove();
           }))));
+    async function deposer(formulaire) {
+        const f = new FormData(formulaire), id = crypto.randomUUID(), champs = {};
+        for (const [c, v] of f) if (c in r.champs || c === "religion") champs[c] = await chiffrer(config.cle_coffre, id, c, v.trim());
+        const tissage = new Promise((ok) => setTimeout(ok, 900)); // le temps de voir le clair s'effacer
+        await api("POST", "/dossiers", { id, service: r.service, regle_version: r.version, consentement: f.has("consentement"), champs });
+        await tissage;
+        onglet = "demandes"; await afficher(); dire("Demande déposée. Le serveur n'a reçu que des valeurs chiffrées.");
+    }
   };
   service.addEventListener("change", construire); construire();
   return h("section", {}, h("h1", {}, "Nouvelle demande"), h("label", {}, "Service", service), zone);
 }
 
 // --- Journal ---
+
+// Le journal vu comme une bande tissée : un carreau par ligne, du plus ancien au plus récent.
+function bandeJournal(entrees) {
+  const l = entrees.slice(0, 48).reverse();
+  const octets = Uint8Array.from(l, (e) => graine(`${e.id}${e.acteur}${e.action}`, 1)[0]);
+  const refus = l.filter((e) => e.decision === "refusé").length;
+  return tissu(octets, { cote: 64, classe: "bande-journal", etats: l.map((e) => (e.decision === "refusé" ? "refuse" : null)),
+    titre: `${l.length} dernières lignes du journal, dont ${refus} refusées, en rouge` });
+}
 
 async function pageJournal() {
   const { integrite, entrees } = await api("GET", "/journal");
@@ -236,6 +271,7 @@ async function pageJournal() {
   const refus = autres.filter((e) => e.decision === "refusé").length;
   return h("section", {},
     h("h1", {}, usager ? "Qui a vu mes données ?" : "Journal du service"),
+    entrees.length > 0 && bandeJournal(entrees),
     h("p", { class: integrite.integre ? "sceau" : "sceau rompu" }, integrite.integre
       ? `Journal intact : les ${integrite.entrees} lignes du registre sont scellées et vérifiées.`
       : `Journal altéré à partir de la ligne ${integrite.rupture}.`),
@@ -293,7 +329,7 @@ async function pageDossiers() {
             : bouton(f.libelle, async () => {
               zone.replaceChildren();
               const { valeurs } = await lireDossier(d, nom);
-              zone.replaceChildren(fiche(regle, valeurs), choixStatut(d, regle));
+              zone.replaceChildren(fiche(regle, valeurs, d.id), choixStatut(d, regle));
             }))));
     }));
 }
@@ -318,7 +354,7 @@ function boutonException(d, nom, f, regle, zone, demandes) {
     return bouton(`${f.libelle} (accès ouvert)`, async () => {
       const { valeurs, secondes } = await lireDossier(d, nom);
       const reste = h("strong"), fin = Date.now() + secondes * 1000;
-      zone.replaceChildren(h("p", { class: "compte" }, "Affichage effacé dans ", reste), fiche(regle, valeurs));
+      zone.replaceChildren(h("p", { class: "compte" }, "Affichage effacé dans ", reste), fiche(regle, valeurs, d.id));
       const battre = () => {
         const s = Math.max(0, Math.ceil((fin - Date.now()) / 1000));
         reste.textContent = `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s`;
@@ -359,14 +395,17 @@ async function pageValidations() {
     }));
 }
 
+// Un même motif répété : un carreau pour cinq personnes.
+const barre = (nom, n) => tissu(graine(nom, 1).map((o) => o & 15), { cote: 15, classe: "barre", etats: Array(n).fill(null) });
+
 async function pageSousTraitant() {
   const { lot, protection } = await api("GET", "/sous-traitance"), regle = config.regles[lot.service], zone = h("div");
   return h("section", {}, h("h1", {}, "Données au sous-traitant"),
     h("p", { class: "chapeau" }, `${regle.sous_traitance.destinataire}. Il reçoit ces effectifs, jamais un dossier, un nom ou un pseudonyme.`),
     Object.entries(lot.tableaux).map(([nom, t]) => h("article", { class: "carte" }, h("h2", {}, nom),
-      h("table", {}, h("tbody", {}, Object.entries(t.effectifs).map(([c, n]) => h("tr", {}, h("td", {}, c), h("td", { class: "nombre" }, n))))),
+      h("table", {}, h("tbody", {}, Object.entries(t.effectifs).map(([c, n]) => h("tr", {}, h("td", { class: "categorie" }, c), h("td", {}, barre(c, n / lot.arrondi)), h("td", { class: "nombre" }, n))))),
       t.categories_retirees && h("p", { class: "note" }, `Catégorie de moins de ${lot.seuil} personnes retirée.`))),
-    h("p", { class: "note" }, `Personnes distinctes, effectifs arrondis au multiple de ${lot.arrondi} inférieur.`),
+    h("p", { class: "note" }, `Un motif représente ${lot.arrondi} personnes. Effectifs arrondis au multiple de ${lot.arrondi} inférieur.`),
     protection ? h("div", { class: "actions" }, bouton("Envoyer au sous-traitant", async () => {
       const r = await api("POST", "/sous-traitance");
       zone.replaceChildren(h("p", { class: "sceau" }, `Reçu par le sous-traitant. Transit : ${r.protection}.`),
@@ -406,10 +445,18 @@ function pageIA() {
 
 // --- Attaques simulées ---
 
+function bandeRompue({ rupture, entrees }) {
+  const de = Math.max(1, (rupture || entrees) - 9), n = Math.min(18, entrees - de + 1);
+  const rangs = Array.from({ length: Math.max(n, 1) }, (_, i) => de + i);
+  return tissu(Uint8Array.from(rangs, (i) => graine("ligne" + i, 1)[0]), { cote: 48, classe: "bande-journal",
+    etats: rangs.map((i) => (i === rupture ? "refuse" : rupture && i > rupture ? "rompu" : null)),
+    titre: `Chaîne du journal rompue à la ligne ${rupture}` });
+}
+
 function pageAttaques() {
   const vol = h("div"), journal = h("div"), reseau = h("div"), dossier = h("div");
   return h("section", {}, h("h1", {}, "Attaques simulées"),
-    h("article", { class: "carte" }, h("h2", {}, "1. Voler la base de données"),
+    h("article", { class: "carte" }, h("h2", {}, "Voler la base de données"),
       h("p", {}, "On copie le vrai fichier donnees.db et on y cherche une valeur que vous venez de saisir."),
       h("form", { class: "ligne", onsubmit: agir(async (ev) => {
         const mot = new FormData(ev.target).get("recherche").trim();
@@ -418,15 +465,16 @@ function pageAttaques() {
           h("p", { class: r.occurrences ? "sceau rompu" : "sceau" },
             `« ${mot} » : ${r.occurrences} occurrence${r.occurrences > 1 ? "s" : ""} dans les ${r.octets.toLocaleString("fr-FR")} octets volés.`),
           h("div", { class: "tableau" }, h("table", {}, h("thead", {}, h("tr", {}, ["Usager", "Champ", "Valeur lue par le voleur"].map((t) => h("th", {}, t)))),
-            h("tbody", {}, r.lignes.map((l) => h("tr", {}, h("td", { class: "pseudo" }, l.pseudonyme), h("td", {}, l.champ), h("td", { class: "pseudo" }, l.chiffre)))))),
+            h("tbody", {}, r.lignes.map((l) => h("tr", {}, h("td", { class: "pseudo" }, l.pseudonyme), h("td", {}, l.champ), h("td", { class: "pseudo" }, tissu(deB64(l.chiffre), { cote: 22, classe: "vole" }), l.chiffre)))))),
           h("p", { class: "note" }, "Le voleur voit encore des métadonnées : pseudonymes, statuts, dates et noms des champs."));
       }) }, h("label", {}, "Valeur recherchée", h("input", { name: "recherche", required: true, autocomplete: "off" })),
         h("button", { class: "principal" }, "Voler et fouiller")), vol),
-    h("article", { class: "carte" }, h("h2", {}, "2. Maquiller le journal"),
+    h("article", { class: "carte" }, h("h2", {}, "Maquiller le journal"),
       h("p", {}, "Un administrateur malveillant transforme un refus en accès autorisé et efface le nom de l'agent. L'essai porte sur une copie."),
       bouton("Falsifier une ligne", async () => {
         const r = await api("POST", "/demo/falsifier-journal");
         journal.replaceChildren(
+          bandeRompue(r.apres),
           h("p", {}, `Ligne ${r.original.id} modifiée : « ${r.original.acteur}, ${r.original.decision} » devient « Personne, autorisé ».`),
           h("p", { class: r.apres.integre ? "sceau" : "sceau rompu" }, r.apres.integre ? "Falsification non détectée."
             : `Falsification détectée : le sceau est rompu à la ligne ${r.apres.rupture}.`));
@@ -438,12 +486,12 @@ function pageAttaques() {
         try { await lireDossier(d, "traiter_demande"); dossier.replaceChildren(h("p", { class: "sceau rompu" }, "Accès obtenu.")); }
         catch (e) { dossier.replaceChildren(h("p", { class: "sceau" }, `Refusé : ${e.message}. `, h("span", { class: "pseudo" }, d.pseudonyme), " verra cette tentative dans son journal.")); }
       }, "principal"), dossier),
-    h("article", { class: "carte" }, h("h2", {}, "3. Écouter le réseau"),
+    h("article", { class: "carte" }, h("h2", {}, "Écouter le réseau"),
       canal ? [h("p", {}, `La liaison avec ${local.serveur} est en HTTP, sans TLS. Voici ce qu'un espion capte.`),
         bouton("Montrer le dernier échange", async () => {
           await api("GET", "/moi");
           const t = canal.trames[0];
-          reseau.replaceChildren(h("p", {}, "Demande réelle : ", h("strong", {}, t.chemin)), h("p", { class: "trame" }, t.envoye), h("p", { class: "trame" }, t.recu),
+          reseau.replaceChildren(h("p", {}, "Demande réelle : ", h("strong", {}, t.chemin)), tissu(deB64(JSON.parse(t.envoye).d), { cote: 36, classe: "capte", titre: "Le message capté, dessiné" }), h("p", { class: "trame" }, t.envoye), h("p", { class: "trame" }, t.recu),
             h("p", { class: "note" }, "Certificat de la CA vérifié, clés ECDH éphémères, AES-256-GCM. L'espion voit encore l'adresse du serveur, la taille et l'heure."));
         }, "principal"), reseau] : h("p", {}, "La liaison est en HTTPS : TLS chiffre déjà tout. Pour voir le canal Kaman, lancez le serveur avec --http et l'application cliente.")));
 }
@@ -456,11 +504,21 @@ const PAGES = {
   superviseur: { validations: ["Validations", pageValidations], dossiers: ["Dossiers", pageDossiers], journal: ["Journal", pageJournal], ia: ["Agent IA", pageIA], soustraitant: ["Sous-traitant", pageSousTraitant] },
 };
 
+// Fondu entre deux pages, quand le navigateur le permet.
+let affiche;
+async function montrer(contenu, change) {
+  const poser = () => $("page").replaceChildren(contenu);
+  if (!change || !document.startViewTransition || document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return poser();
+  await document.startViewTransition(poser).updateCallbackDone;
+}
+
 async function afficher() {
   minuteries.forEach(clearInterval); minuteries = [];
   $("message").hidden = true;
   const marque = h("span", { class: "marque" }, "Kaman");
+  document.body.classList.toggle("dehors", !moi);
   if (!moi) {
+    affiche = null;
     $("entete").replaceChildren(marque);
     $("page").replaceChildren(pageConnexion());
     return;
@@ -476,7 +534,8 @@ async function afficher() {
     })));
   try {
     const contenu = await pages[courant][1]();
-    if (moi && onglet === courant) $("page").replaceChildren(contenu);
+    if (moi && onglet === courant) await montrer(contenu, courant !== affiche);
+    affiche = courant;
   } catch (e) { dire(e.message, true); }
 }
 

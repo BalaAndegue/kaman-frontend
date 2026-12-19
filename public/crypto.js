@@ -35,3 +35,11 @@ export async function dechiffrer(dossier, champ, { iv, chiffre, cle }) {
   return new TextDecoder().decode(await crypto.subtle.decrypt(
     { name: "AES-GCM", iv: deB64(iv), additionalData: contexte(dossier, champ) }, aes, deB64(chiffre)));
 }
+
+// Aperçu en direct pendant la saisie : un vrai AES-256-GCM, avec une clé qui ne quitte pas l'onglet.
+let cleApercu;
+export async function apercu(valeur) {
+  cleApercu ??= crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt"]);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  return new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await cleApercu, texte.encode(valeur)));
+}

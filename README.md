@@ -29,7 +29,9 @@ le serveur.
 | `canal.js` | Canal Kaman : certificat X.509 vérifié, ECDH signé, puis AES-256-GCM |
 | `crypto.js` | Chiffrement des champs avant l'envoi, déchiffrement à la lecture |
 | `app.js` | Écrans de l'usager, de l'agent et du superviseur, agent IA, attaques simulées |
+| `tissu.js` | Dessine le chiffré comme une étoffe ndop : chaque octet choisit un motif |
 | `style.css`, `index.html`, `icone.svg` | Présentation |
+| `polices/` | Bricolage Grotesque et Instrument Sans, sous licence SIL OFL 1.1, servies localement |
 
 ## Deux protections différentes
 
@@ -37,3 +39,10 @@ le serveur.
 - **Le canal** protège le trajet : mot de passe, adresses demandées, réponses. Il ne remplace pas la première.
 
 Les clés privées du navigateur ne sont pas exportables. Tout texte affiché passe par des nœuds texte, jamais par du HTML.
+
+## L'étoffe
+
+Le ndop est une étoffe indigo à motifs blancs des Grassfields, dans l'ouest du Cameroun. Ici, elle montre le chiffrement :
+pendant la saisie, la colonne « Le serveur reçoit » est tissée à partir d'un vrai chiffré AES-256-GCM, refait à chaque frappe.
+Le même mot donne donc une étoffe différente à chaque fois. Devant un champ masqué, l'étoffe est seulement décorative : le
+navigateur de l'agent ne reçoit rien de ce champ.
