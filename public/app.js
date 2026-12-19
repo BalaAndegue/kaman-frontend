@@ -1,7 +1,8 @@
+import { Canal } from "./canal.js";
 import { chiffrer, dechiffrer, maClePublique } from "./crypto.js";
 
 const $ = (id) => document.getElementById(id);
-let config, moi, onglet, minuteries = [];
+let config, moi, onglet, canal, local, minuteries = [];
 
 // --- Outils ---
 
@@ -18,13 +19,19 @@ function h(balise, attributs = {}, ...enfants) {
 }
 
 async function api(methode, chemin, corps) {
-  const r = await fetch("/api" + chemin, {
-    method: methode, headers: corps ? { "Content-Type": "application/json" } : {},
-    body: corps && JSON.stringify(corps),
-  });
-  const json = await r.json().catch(() => ({}));
-  if (!r.ok) {
-    if (r.status === 401 && moi) { moi = null; afficher(); }
+  let statut, json;
+  if (canal) {
+    ({ statut, corps: json } = await canal.appeler(methode, "/api" + chemin, corps));
+  } else {
+    const r = await fetch("/api" + chemin, {
+      method: methode, headers: corps ? { "Content-Type": "application/json" } : {},
+      body: corps && JSON.stringify(corps),
+    });
+    statut = r.status;
+    json = await r.json().catch(() => ({}));
+  }
+  if (statut >= 400) {
+    if (statut === 401 && moi) { moi = null; afficher(); }
     throw new Error(json.erreur || "Le serveur n'a pas répondu correctement");
   }
   return json;
@@ -100,28 +107,32 @@ function pageConnexion() {
             await entrer();
           }))),
       h("p", { class: "note" }, "Création de compte : identifiant en minuscules, mot de passe de 12 caractères au moins."),
-      config.demo && h("p", { class: "note" }, "Démonstration : amina (usagère), paul et claire (agents), sophie (superviseure), daniel et esther (université). Données fictives.")));
+      config.demo && h("p", { class: "note" }, "Démonstration : amina et joseph (usagers), paul et claire (agents), sophie (superviseure), daniel et esther (université). Données fictives.")));
 }
 
 // --- Usager ---
 
 async function pageMesDemandes() {
-  const dossiers = await api("GET", "/dossiers");
+  const [dossiers, { donnes }] = await Promise.all([api("GET", "/dossiers"), api("GET", "/partages")]);
   return h("section", {}, h("h1", {}, "Mes demandes"),
     dossiers.length === 0 && h("p", {}, "Aucune demande pour l'instant. Déposez-en une dans « Nouvelle demande »."),
     dossiers.map((d) => {
       const regle = regleDe(d), zone = h("div");
       const ouvrir = async () => {
         const { valeurs } = await lireDossier(d);
-        zone.replaceChildren(fiche(regle, valeurs), formulaireCorrection(d, regle, ouvrir));
+        zone.replaceChildren(fiche(regle, valeurs), formulaireCorrection(d, regle, Object.keys(regle.champs), ouvrir),
+          formulairePartage(d, regle));
       };
       const parConsentement = regle.base_juridique.type === "consentement";
       return h("article", { class: "carte" },
         h("h2", {}, regle.libelle), etat(d.statut, "neutre"),
         parConsentement && !d.consentement && etat("consentement retiré", "refuse"),
         h("p", { class: "note" }, `Déposée le ${jour(d.cree_le)}. Conservée jusqu'au ${jour(d.expire_le)}.`),
+        donnes.filter((p) => p.dossier_id === d.id).map((p) => h("p", { class: "partage" },
+          h("span", {}, "Partagé avec ", h("strong", {}, p.beneficiaire), ` : ${libelles(regle, p.champs)} (${p.modifier ? "lecture et correction" : "lecture"}), jusqu'au ${jour(p.expire_le)}`),
+          bouton("Retirer", async () => { await api("DELETE", `/partages/${p.id}`); await afficher(); dire(`${p.beneficiaire} n'a plus accès.`); }))),
         zone,
-        h("div", { class: "actions" }, bouton("Voir et corriger", ouvrir),
+        h("div", { class: "actions" }, bouton("Voir, corriger, partager", ouvrir),
           parConsentement && d.consentement && bouton("Retirer mon consentement", async () => {
             await api("POST", `/dossiers/${d.id}/retrait-consentement`); await afficher();
             dire("Consentement retiré : les agents n'ont plus accès à ce dossier.");
@@ -134,8 +145,38 @@ async function pageMesDemandes() {
     }));
 }
 
-function formulaireCorrection(d, regle, recharger) {
-  const choix = h("select", { name: "champ" }, Object.entries(regle.champs).map(([c, f]) => h("option", { value: c }, f.libelle)));
+function formulairePartage(d, regle) {
+  return h("details", {}, h("summary", {}, "Partager avec un autre usager"),
+    h("form", { onsubmit: agir(async (ev) => {
+      const f = new FormData(ev.target), identifiant = f.get("identifiant").trim();
+      await api("POST", `/dossiers/${d.id}/partages`, { identifiant, champs: f.getAll("champs"), modifier: f.has("modifier"), jours: Number(f.get("jours")) });
+      await afficher(); dire(`Partage ouvert à ${identifiant}. Vous pouvez le retirer à tout moment.`);
+    }) }, h("label", {}, "Identifiant de l'usager", h("input", { name: "identifiant", required: true, autocomplete: "off" })),
+      h("fieldset", {}, h("legend", {}, "Informations ouvertes"), Object.entries(regle.champs).map(([c, f]) =>
+        h("label", { class: "case" }, h("input", { type: "checkbox", name: "champs", value: c }), f.libelle))),
+      h("label", { class: "case" }, h("input", { type: "checkbox", name: "modifier" }), "Autoriser aussi la correction"),
+      h("label", {}, `Durée en jours (${regle.partage_max_jours} au plus)`, h("input", { name: "jours", type: "number", min: 1, max: regle.partage_max_jours, value: 7, required: true })),
+      h("button", { class: "principal" }, "Ouvrir le partage")));
+}
+
+async function pageRecus() {
+  const { recus } = await api("GET", "/partages");
+  return h("section", {}, h("h1", {}, "Partagés avec moi"),
+    recus.length === 0 && h("p", {}, "Personne ne partage de données avec vous pour l'instant."),
+    recus.map((p) => {
+      const regle = regleDe(p), d = { id: p.dossier_id }, zone = h("div");
+      const ouvrir = async () => {
+        const { valeurs } = await lireDossier(d);
+        zone.replaceChildren(fiche(regle, valeurs), p.modifier ? formulaireCorrection(d, regle, p.champs, ouvrir) : "");
+      };
+      return h("article", { class: "carte" }, h("h2", {}, `Dossier de ${p.proprietaire}`),
+        h("p", { class: "note" }, `${regle.libelle}. Accès jusqu'au ${jour(p.expire_le)}. ${p.proprietaire} voit chacune de vos consultations.`),
+        zone, h("div", { class: "actions" }, bouton("Consulter", ouvrir)));
+    }));
+}
+
+function formulaireCorrection(d, regle, champs, recharger) {
+  const choix = h("select", { name: "champ" }, champs.map((c) => h("option", { value: c }, regle.champs[c].libelle)));
   const place = h("div");
   const ajuster = () => place.replaceChildren(champSaisie("valeur", { ...regle.champs[choix.value], libelle: "Nouvelle valeur" }));
   choix.addEventListener("change", ajuster); ajuster();
@@ -164,8 +205,9 @@ function pageNouvelleDemande() {
           h("dt", {}, "Base juridique"), h("dd", {}, `${r.base_juridique.libelle} (${r.base_juridique.reference})`),
           h("dt", {}, "Qui peut voir"), h("dd", {}, finalites.map((f) => h("div", {},
             `${libelles(r, f.champs)} : agent affecté${f.exceptionnel ? ", après validation d'un superviseur" : ""}`))),
+          h("dt", {}, "Sous-traitant"), h("dd", {}, `${r.sous_traitance.destinataire} : des effectifs anonymisés seulement (${r.sous_traitance.finalite.toLowerCase()}).`),
           h("dt", {}, "Durée"), h("dd", {}, `${r.conservation_jours} jours`),
-          h("dt", {}, "Vos droits"), h("dd", {}, "Consulter, corriger, effacer, suivre les accès, saisir l'Autorité de protection des données."))),
+          h("dt", {}, "Vos droits"), h("dd", {}, "Consulter, corriger, partager, effacer, suivre les accès, saisir l'Autorité de protection des données."))),
       h("form", { class: "carte", onsubmit: agir(async (ev) => {
         const f = new FormData(ev.target), id = crypto.randomUUID(), champs = {};
         for (const [c, v] of f) if (c in r.champs || c === "religion") champs[c] = await chiffrer(config.cle_coffre, id, c, v.trim());
@@ -190,7 +232,7 @@ function pageNouvelleDemande() {
 async function pageJournal() {
   const { integrite, entrees } = await api("GET", "/journal");
   const usager = moi.role === "usager";
-  const autres = usager ? entrees.filter((e) => e.role !== "usager") : entrees;
+  const autres = usager ? entrees.filter((e) => !e.vous) : entrees;
   const refus = autres.filter((e) => e.decision === "refusé").length;
   return h("section", {},
     h("h1", {}, usager ? "Qui a vu mes données ?" : "Journal du service"),
@@ -198,17 +240,34 @@ async function pageJournal() {
       ? `Journal intact : les ${integrite.entrees} lignes du registre sont scellées et vérifiées.`
       : `Journal altéré à partir de la ligne ${integrite.rupture}.`),
     h("p", { class: "chapeau" }, autres.length === 0 ? "Personne n'a consulté vos données."
-      : `${autres.length} action${autres.length > 1 ? "s" : ""}${usager ? " par des agents" : ""}, dont ${refus} refusée${refus > 1 ? "s" : ""}.`),
+      : `${autres.length} action${autres.length > 1 ? "s" : ""}${usager ? " par d'autres que vous" : ""}, dont ${refus} refusée${refus > 1 ? "s" : ""}.`),
+    blocAnalyse(usager),
     h("ol", { class: "journal" }, entrees.map((e) => {
       const r = config.regles[e.service], f = r?.finalites[e.finalite];
       return h("li", { class: e.decision === "refusé" ? "refuse" : "" },
         h("time", {}, quand(e.date)),
-        h("div", {}, h("strong", {}, usager && e.role === "usager" ? "Vous" : e.acteur), " : ", e.action, f ? ` (${f.libelle.toLowerCase()})` : "",
+        h("div", {}, h("strong", {}, e.vous ? "Vous" : e.acteur), " : ", e.action, f ? ` (${f.libelle.toLowerCase()})` : "",
           h("div", { class: "note" }, e.motif + (e.champs && r ? `. Champs : ${libelles(r, e.champs.split(", "))}` : ""),
             usager && r ? ` · ${r.responsable}` : "", !usager && e.pseudonyme ? ` · ${e.pseudonyme}` : "")),
         etat(e.decision, e.decision === "refusé" ? "refuse" : "ok"));
     })));
 }
+
+function blocAnalyse(usager) {
+  const zone = h("div");
+  return h("div", { class: "ia" }, bouton(usager ? "Expliquer en clair" : "Analyser avec l'agent IA", async () => {
+    zone.replaceChildren(h("p", { class: "note" }, "L'agent IA lit le journal…"));
+    try {
+      const r = await api("POST", "/ia/journal");
+      zone.replaceChildren(h("p", {}, r.texte),
+        r.signaux.length ? h("ul", {}, r.signaux.map((x) => h("li", {}, etat(x.niveau, x.niveau === "élevé" ? "refuse" : "neutre"), `${x.acteur} : ${x.constat}`))) : "", signatureIA(r));
+    } catch (e) { zone.replaceChildren(); throw e; }
+  }), zone);
+}
+
+const signatureIA = (r) => h("p", { class: "note" }, r.redacteur === "modèle local"
+  ? "Texte rédigé par l'agent IA sur ce serveur, à relire. Aucune donnée envoyée à l'extérieur."
+  : "Texte produit par des règles simples, sans modèle d'IA.");
 
 // --- Agent ---
 
@@ -223,7 +282,7 @@ async function pageDossiers() {
       dire(supprimes ? `${supprimes} dossier(s) purgé(s), clés détruites.` : "Aucun dossier expiré.");
     })),
     dossiers.length === 0 && h("p", {}, "Aucun dossier."),
-    dossiers.map((d) => {
+    parPage(dossiers, (d) => {
       const regle = regleDe(d), zone = h("div");
       return h("article", { class: "carte" },
         h("h2", { class: "pseudo" }, d.pseudonyme), etat(d.statut, "neutre"),
@@ -237,6 +296,13 @@ async function pageDossiers() {
               zone.replaceChildren(fiche(regle, valeurs), choixStatut(d, regle));
             }))));
     }));
+}
+
+// Les dix premiers, le reste sur demande.
+function parPage(liste, rendre) {
+  const suite = h("div");
+  if (liste.length > 10) suite.append(bouton(`Afficher les ${liste.length - 10} autres`, () => suite.replaceChildren(...liste.slice(10).map(rendre))));
+  return [liste.slice(0, 10).map(rendre), suite];
 }
 
 function choixStatut(d, regle) {
@@ -263,11 +329,11 @@ function boutonException(d, nom, f, regle, zone, demandes) {
   if (derniere?.etat === "en attente") return h("button", { disabled: true }, `${f.libelle} : validation en attente`);
   return bouton(`${f.libelle} (exceptionnel)`, () => zone.replaceChildren(
     h("form", { onsubmit: agir(async (ev) => {
-      await api("POST", "/exceptions", { dossier_id: d.id, finalite: nom, justification: new FormData(ev.target).get("justification").trim() });
-      await afficher(); dire("Demande envoyée au superviseur.");
+      const r = await api("POST", "/exceptions", { dossier_id: d.id, finalite: nom, justification: new FormData(ev.target).get("justification").trim() });
+      await afficher(); dire(r.masques ? `Demande envoyée. L'agent IA a masqué des données personnelles : « ${r.justification} »` : "Demande envoyée au superviseur.");
     }) }, h("label", {}, `Pourquoi avez-vous besoin de : ${libelles(regle, f.champs).toLowerCase()} ?`,
       h("input", { name: "justification", required: true, minlength: 10, maxlength: 300 })),
-      h("p", { class: "note" }, "Cette justification sera lue par l'usager."),
+      h("p", { class: "note" }, "L'usager lira cette justification. L'agent IA y masque d'abord les noms et les numéros."),
       h("button", { class: "principal" }, "Demander l'accès"))));
 }
 
@@ -293,10 +359,55 @@ async function pageValidations() {
     }));
 }
 
+async function pageSousTraitant() {
+  const { lot, protection } = await api("GET", "/sous-traitance"), regle = config.regles[lot.service], zone = h("div");
+  return h("section", {}, h("h1", {}, "Données au sous-traitant"),
+    h("p", { class: "chapeau" }, `${regle.sous_traitance.destinataire}. Il reçoit ces effectifs, jamais un dossier, un nom ou un pseudonyme.`),
+    Object.entries(lot.tableaux).map(([nom, t]) => h("article", { class: "carte" }, h("h2", {}, nom),
+      h("table", {}, h("tbody", {}, Object.entries(t.effectifs).map(([c, n]) => h("tr", {}, h("td", {}, c), h("td", { class: "nombre" }, n))))),
+      t.categories_retirees && h("p", { class: "note" }, `Catégorie de moins de ${lot.seuil} personnes retirée.`))),
+    h("p", { class: "note" }, `Personnes distinctes, effectifs arrondis au multiple de ${lot.arrondi} inférieur.`),
+    protection ? h("div", { class: "actions" }, bouton("Envoyer au sous-traitant", async () => {
+      const r = await api("POST", "/sous-traitance");
+      zone.replaceChildren(h("p", { class: "sceau" }, `Reçu par le sous-traitant. Transit : ${r.protection}.`),
+        r.trame ? h("p", { class: "trame" }, JSON.stringify(r.trame)) : "");
+    }, "principal")) : h("p", {}, "Aucun serveur sous-traitant n'est configuré."), zone);
+}
+
+// --- Agent IA ---
+
+function pageIA() {
+  const tache = (titre, aide, saisies, action, appeler, rendre) => {
+    const zone = h("div");
+    return h("article", { class: "carte" }, h("h2", {}, titre), h("p", {}, aide), h("form", { onsubmit: agir(async (ev) => {
+      const f = new FormData(ev.target);
+      zone.replaceChildren(h("p", { class: "note" }, "L'agent IA travaille…"));
+      try { const r = await appeler(f); zone.replaceChildren(...rendre(r), signatureIA(r)); } catch (e) { zone.replaceChildren(); throw e; }
+    }) }, saisies, h("button", { class: "principal" }, action)), zone);
+  };
+  const texte = (nom, libelle, valeur) => h("label", {}, libelle, h("textarea", { name: nom, rows: 3, required: true, maxlength: 2000 }, valeur));
+  return h("section", {}, h("h1", {}, "Agent IA"),
+    h("p", { class: "chapeau" }, config.ia ? "Modèle local actif : rien ne sort de ce serveur." : "Modèle local arrêté : des règles simples prennent le relais."),
+    h("p", { class: "note" }, "Il propose et rédige. Il n'ouvre aucun dossier et ne décide d'aucun accès. Chaque intervention est inscrite au journal."),
+    moi.role === "superviseur" && tache("Interroger la base", "Il répond à partir d'effectifs anonymisés, jamais des dossiers.",
+      texte("texte", "Votre question", "Fais un rapport général sur l'activité du service."), "Rédiger le rapport",
+      (f) => api("POST", "/ia/rapport", { texte: f.get("texte") }),
+      (r) => [h("p", { class: "rapport" }, r.texte), h("details", {}, h("summary", {}, `Données utilisées : ${r.outils.join(", ")}`), h("pre", {}, JSON.stringify(r.donnees, null, 2)))]),
+    tache("Pseudonymiser un texte", "Noms, numéros, dates et lieux sont remplacés avant de transmettre un courrier. Relisez toujours le résultat.",
+      texte("texte", "Texte d'origine", config.demo ? "Bonjour, je suis Amina Exemple, née le 02/03/1999, j'habite à Bastos. Joignez-moi au 699 11 22 33." : ""), "Pseudonymiser",
+      (f) => api("POST", "/ia/pseudonymiser", { texte: f.get("texte") }), (r) => [h("p", { class: "rapport" }, r.texte)]),
+    moi.role === "superviseur" && tache("Contrôler un formulaire", "Avant d'ouvrir un service, il signale les champs dont la finalité peut se passer.",
+      [h("label", {}, "Finalité", h("input", { name: "finalite", required: true, minlength: 5, value: "Prendre rendez-vous à la mairie" })),
+        h("label", {}, "Champs demandés, séparés par des virgules", h("input", { name: "champs", required: true, value: "Nom, Téléphone, Motif, Religion, Revenu mensuel" }))], "Contrôler",
+      (f) => api("POST", "/ia/audit", { finalite: f.get("finalite"), champs: f.get("champs").split(",") }),
+      (r) => [h("table", {}, h("tbody", {}, r.avis.map((a) => h("tr", {}, h("td", {}, a.champ),
+        h("td", {}, etat(a.verdict, { "nécessaire": "ok", "à retirer": "refuse" }[a.verdict] || "neutre")), h("td", {}, a.raison)))))]));
+}
+
 // --- Attaques simulées ---
 
 function pageAttaques() {
-  const vol = h("div"), journal = h("div");
+  const vol = h("div"), journal = h("div"), reseau = h("div");
   return h("section", {}, h("h1", {}, "Attaques simulées"),
     h("article", { class: "carte" }, h("h2", {}, "1. Voler la base de données"),
       h("p", {}, "On copie le vrai fichier donnees.db et on y cherche une valeur que vous venez de saisir."),
@@ -319,15 +430,23 @@ function pageAttaques() {
           h("p", {}, `Ligne ${r.original.id} modifiée : « ${r.original.acteur}, ${r.original.decision} » devient « Personne, autorisé ».`),
           h("p", { class: r.apres.integre ? "sceau" : "sceau rompu" }, r.apres.integre ? "Falsification non détectée."
             : `Falsification détectée : le sceau est rompu à la ligne ${r.apres.rupture}.`));
-      }, "principal"), journal));
+      }, "principal"), journal),
+    h("article", { class: "carte" }, h("h2", {}, "3. Écouter le réseau"),
+      canal ? [h("p", {}, `La liaison avec ${local.serveur} est en HTTP, sans TLS. Voici ce qu'un espion capte.`),
+        bouton("Montrer le dernier échange", async () => {
+          await api("GET", "/moi");
+          const t = canal.trames[0];
+          reseau.replaceChildren(h("p", {}, "Demande réelle : ", h("strong", {}, t.chemin)), h("p", { class: "trame" }, t.envoye), h("p", { class: "trame" }, t.recu),
+            h("p", { class: "note" }, "Certificat de la CA vérifié, clés ECDH éphémères, AES-256-GCM. L'espion voit encore l'adresse du serveur, la taille et l'heure."));
+        }, "principal"), reseau] : h("p", {}, "La liaison est en HTTPS : TLS chiffre déjà tout. Pour voir le canal Kaman, lancez le serveur avec --http et l'application cliente.")));
 }
 
 // --- Navigation ---
 
 const PAGES = {
-  usager: { demandes: ["Mes demandes", pageMesDemandes], nouvelle: ["Nouvelle demande", pageNouvelleDemande], journal: ["Qui a vu mes données ?", pageJournal] },
-  agent: { dossiers: ["Dossiers", pageDossiers] },
-  superviseur: { validations: ["Validations", pageValidations], dossiers: ["Dossiers", pageDossiers], journal: ["Journal", pageJournal] },
+  usager: { demandes: ["Mes demandes", pageMesDemandes], nouvelle: ["Nouvelle demande", pageNouvelleDemande], recus: ["Partagés avec moi", pageRecus], journal: ["Qui a vu mes données ?", pageJournal] },
+  agent: { dossiers: ["Dossiers", pageDossiers], ia: ["Agent IA", pageIA] },
+  superviseur: { validations: ["Validations", pageValidations], dossiers: ["Dossiers", pageDossiers], journal: ["Journal", pageJournal], ia: ["Agent IA", pageIA], soustraitant: ["Sous-traitant", pageSousTraitant] },
 };
 
 async function afficher() {
@@ -342,7 +461,7 @@ async function afficher() {
   const pages = { ...PAGES[moi.role], ...(config.demo && { attaques: ["Attaques simulées", pageAttaques] }) };
   if (!(onglet in pages)) onglet = Object.keys(pages)[0];
   const courant = onglet;
-  $("entete").replaceChildren(marque,
+  $("entete").replaceChildren(marque, h("span", { class: "liaison" }, canal ? "Canal Kaman" : "HTTPS"),
     h("nav", {}, Object.entries(pages).map(([cle, [titre]]) => h("button", {
       type: "button", "aria-current": cle === onglet ? "page" : null, onclick: () => { onglet = cle; afficher(); } }, titre))),
     h("div", { class: "compteur" }, moi.nom || moi.identifiant, bouton("Quitter", async () => {
@@ -355,9 +474,12 @@ async function afficher() {
 }
 
 try {
+  // local.json n'existe que dans l'application cliente ; servie par le backend, la page est déjà en HTTPS.
+  local = await fetch("/local.json").then((r) => (r.ok ? r.json() : null));
+  if (local?.canal) canal = new Canal(local);
   config = await api("GET", "/config");
   moi = await api("GET", "/moi").catch(() => null);
   await afficher();
 } catch (e) {
-  $("page").replaceChildren(h("p", {}, "Impossible de joindre le serveur. Vérifiez qu'il est lancé, puis rechargez la page."));
+  $("page").replaceChildren(h("h1", {}, "Connexion impossible"), h("p", {}, e.message), h("p", {}, "Vérifiez que le serveur est lancé, puis rechargez la page."));
 }

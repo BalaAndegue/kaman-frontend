@@ -7,11 +7,11 @@
 body { margin: 0; background: var(--fond); color: var(--encre); font: 18px/1.5 system-ui, "Segoe UI", Roboto, "Noto Sans", sans-serif; }
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 12px max(16px, calc((100vw - 1200px) / 2)); background: var(--vert); color: #fff; }
 .marque { font-size: 22px; font-weight: 700; }
-nav { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
+nav { display: flex; flex-wrap: wrap; gap: 4px; order: 1; flex-basis: 100%; margin-left: -16px; }
 header button { background: none; border-color: transparent; color: #fff; }
 header button:hover { background: #ffffff22; }
 header button[aria-current] { background: #fff; color: var(--vert); }
-.compteur { display: flex; align-items: center; gap: 8px; }
+.compteur { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .compteur button { border-color: #ffffff88; }
 main { max-width: 960px; margin: 0 auto; padding: 32px 16px 96px; }
 h1 { font-size: 32px; line-height: 1.2; margin: 0 0 12px; text-wrap: balance; }
@@ -70,10 +70,20 @@ table { width: 100%; border-collapse: collapse; font-size: 16px; }
 th, td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--trait); vertical-align: top; }
 #message { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 14px 22px; border-radius: 8px; background: var(--encre); color: #fff; box-shadow: 0 6px 24px #0004; }
 #message.erreur { background: var(--rouge); }
+.liaison { font-size: 15px; padding: 1px 10px; border: 1px solid #ffffff88; border-radius: 4px; }
+textarea { font: inherit; font-weight: 400; width: 100%; padding: 8px 12px; margin-top: 4px; border: 1px solid #8b9992; border-radius: 6px; display: block; resize: vertical; }
+fieldset { border: 1px solid var(--trait); border-radius: 6px; margin: 0 0 16px; padding: 8px 16px; }
+fieldset .case { margin: 6px 0; }
+legend { font-weight: 600; padding: 0 6px; }
+.partage { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; background: var(--vert-clair); border-radius: 6px; padding: 8px 16px; }
+.ia { margin: 0 0 24px; }
+.ia li { margin: 6px 0; }
+.rapport { white-space: pre-line; background: var(--vert-clair); border-radius: 6px; padding: 12px 16px; }
+.trame, pre { font: 15px/1.5 ui-monospace, "DejaVu Sans Mono", Consolas, monospace; background: var(--encre); color: #d5eae2; padding: 12px 16px; border-radius: 6px; overflow-wrap: anywhere; white-space: pre-wrap; max-height: 220px; overflow-y: auto; }
+td.nombre { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
 @media (max-width: 720px) {
-  nav { order: 1; flex-basis: 100%; }
   nav button { padding: 4px 10px; }
-  .compteur { margin-left: auto; }
+
   .accueil { grid-template-columns: 1fr; gap: 24px; }
   .accueil h1 { font-size: 34px; }
   .journal li { grid-template-columns: 1fr auto; }
