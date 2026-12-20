@@ -128,36 +128,104 @@ function pageConnexion() {
 
 // --- Usager ---
 
+// Données déchiffrées gardées en mémoire cinq minutes, pour ne pas remplir le journal de ses propres lectures.
+let lues = new Map();
+async function mesValeurs(d, frais = false) {
+  const gardees = lues.get(d.id);
+  if (!frais && gardees && Date.now() - gardees.t < 300000) return gardees.valeurs;
+  const { valeurs } = await lireDossier(d);
+  lues.set(d.id, { t: Date.now(), valeurs });
+  return valeurs;
+}
+
+// Pour chaque information : sa valeur, et qui l'a vue.
+function fichePersonnelle(d, regle, valeurs, entrees) {
+  const lectures = entrees.filter((e) => e.dossier_id === d.id && !e.vous && e.action === "lecture" && e.decision === "autorisé");
+  return h("dl", { class: "fiche perso" }, Object.keys(regle.champs).map((c) => {
+    const vues = lectures.filter((e) => e.champs.split(", ").includes(c));
+    const gens = [...new Set(vues.map((e) => e.acteur))];
+    return [h("dt", {}, regle.champs[c].libelle), h("dd", { class: "clair" }, valeurs[c]),
+      h("dd", { class: gens.length ? "vu" : "vu jamais" }, gens.length
+        ? [h("strong", {}, `Vu par ${gens.join(", ")}`), `${vues.length} fois, dernière le ${jour(vues[0].date)}`]
+        : "Jamais consulté")];
+  }));
+}
+
+function blocAlerte(e) {
+  const motif = h("select", {}, config.motifs_signalement.map((m) => h("option", {}, m)));
+  const zone = h("div", { class: "ligne" }, bouton("Signaler cet accès", () => zone.replaceChildren(h("label", {}, "Pourquoi ?", motif),
+    bouton("Envoyer au superviseur", async () => {
+      await api("POST", "/signalements", { journal_id: e.id, motif: motif.value }); await afficher();
+      dire("Signalement envoyé. La réponse s'affichera ici.");
+    }, "principal"))));
+  return h("article", { class: "alerte" }, h("div", {}, h("h2", {}, `${e.acteur} a tenté d'ouvrir votre dossier`),
+    h("p", {}, `${quand(e.date)}. L'accès a été bloqué : ${e.motif.toLowerCase()}. Aucune donnée n'a été vue.`)), zone);
+}
+
+function telecharger(nom, contenu) {
+  const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(contenu, null, 2)], { type: "application/json" })), download: nom });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
 async function pageMesDemandes() {
-  const [dossiers, { donnes }] = await Promise.all([api("GET", "/dossiers"), api("GET", "/partages")]);
-  return h("section", {}, h("h1", {}, "Mes demandes"),
-    dossiers.length === 0 && h("p", {}, "Aucune demande pour l'instant. Déposez-en une dans « Nouvelle demande »."),
-    dossiers.map((d) => {
+  const [dossiers, { donnes }, { entrees }, signalements] = await Promise.all([
+    api("GET", "/dossiers"), api("GET", "/partages"), api("GET", "/journal"), api("GET", "/signalements")]);
+  const toutes = await Promise.all(dossiers.map((d) => mesValeurs(d)));
+  const autres = entrees.filter((e) => !e.vous && e.action === "lecture");
+  const refus = autres.filter((e) => e.decision === "refusé"), vues = autres.length - refus.length;
+  const signales = new Set(signalements.map((x) => x.journal_id)), s = (n) => (n > 1 ? "s" : "");
+  return h("section", {}, h("h1", {}, `Bonjour ${moi.identifiant}`),
+    h("p", { class: "bilan" }, dossiers.length === 0 ? "Vous n'avez confié aucune donnée." : [
+      `${dossiers.length} dossier${s(dossiers.length)} confié${s(dossiers.length)}. `,
+      vues ? `Vos données ont été lues ${vues} fois.` : "Personne n'a lu vos données.",
+      refus.length ? h("span", { class: "rouge" }, ` ${refus.length} tentative${s(refus.length)} bloquée${s(refus.length)}.`) : ""]),
+    entrees.length > 0 && bandeJournal(entrees),
+    h("div", { class: "actions" }, bouton("Déposer une demande", () => { onglet = "nouvelle"; return afficher(); }, "principal"),
+      dossiers.length > 0 && bouton("Télécharger mes données", () => telecharger("mes-donnees-kaman.json", {
+        exporte_le: new Date().toISOString(), identifiant: moi.identifiant,
+        dossiers: dossiers.map((d, i) => ({ service: regleDe(d).libelle, statut: d.statut, depose_le: new Date(d.cree_le * 1000).toISOString(), donnees: toutes[i] })),
+        acces: entrees.map((e) => ({ date: new Date(e.date * 1000).toISOString(), par: e.acteur, action: e.action, decision: e.decision, champs: e.champs, motif: e.motif })) }))),
+    refus.filter((e) => e.role !== "usager" && !signales.has(e.id)).slice(0, 3).map(blocAlerte),
+    signalements.map((x) => h("p", { class: "partage" }, h("span", {}, `Signalement du ${jour(x.cree_le)} (${x.acteur}) : `,
+      h("strong", {}, x.reponse || "en attente de réponse")))),
+    dossiers.map((d, i) => {
       const regle = regleDe(d), zone = h("div");
-      const ouvrir = async () => {
-        const { valeurs } = await lireDossier(d);
-        zone.replaceChildren(fiche(regle, valeurs), formulaireCorrection(d, regle, Object.keys(regle.champs), ouvrir),
-          formulairePartage(d, regle));
-      };
+      const montrerFiche = (valeurs) => zone.replaceChildren(fichePersonnelle(d, regle, valeurs, entrees),
+        formulaireCorrection(d, regle, Object.keys(regle.champs), async () => montrerFiche(await mesValeurs(d, true))), formulairePartage(d, regle));
+      montrerFiche(toutes[i]);
       const parConsentement = regle.base_juridique.type === "consentement";
       return h("article", { class: "carte" },
         h("h2", {}, regle.libelle), etat(d.statut, "neutre"),
         parConsentement && !d.consentement && etat("consentement retiré", "refuse"),
         h("p", { class: "note" }, `Déposée le ${jour(d.cree_le)}. Conservée jusqu'au ${jour(d.expire_le)}.`),
+        zone,
         donnes.filter((p) => p.dossier_id === d.id).map((p) => h("p", { class: "partage" },
           h("span", {}, "Partagé avec ", h("strong", {}, p.beneficiaire), ` : ${libelles(regle, p.champs)} (${p.modifier ? "lecture et correction" : "lecture"}), jusqu'au ${jour(p.expire_le)}`),
           bouton("Retirer", async () => { await api("DELETE", `/partages/${p.id}`); await afficher(); dire(`${p.beneficiaire} n'a plus accès.`); }))),
-        zone,
-        h("div", { class: "actions" }, bouton("Voir, corriger, partager", ouvrir),
+        h("div", { class: "actions" },
           parConsentement && d.consentement && bouton("Retirer mon consentement", async () => {
             await api("POST", `/dossiers/${d.id}/retrait-consentement`); await afficher();
             dire("Consentement retiré : les agents n'ont plus accès à ce dossier.");
           }),
           bouton("Effacer", async () => {
             if (!confirm("Effacer définitivement cette demande et ses clés ?")) return;
-            await api("DELETE", `/dossiers/${d.id}`); await afficher();
+            await api("DELETE", `/dossiers/${d.id}`); lues.delete(d.id); await afficher();
             dire("Demande effacée, clés détruites.");
           }, "danger")));
+    }));
+}
+
+async function pageSignalements() {
+  const liste = await api("GET", "/signalements");
+  return h("section", {}, h("h1", {}, "Signalements des usagers"),
+    h("p", { class: "chapeau" }, liste.length ? "L'usager lit votre réponse sur son tableau de bord." : "Aucun signalement."),
+    liste.map((x) => {
+      const choix = h("select", {}, config.reponses_signalement.map((t) => h("option", {}, t)));
+      return h("article", { class: "carte" }, h("h2", { class: "pseudo" }, x.pseudonyme), etat(x.reponse ? "traité" : "à traiter", x.reponse ? "ok" : "refuse"),
+        h("p", {}, `« ${x.motif} »`), h("p", { class: "note" }, `Accès contesté : ${x.acteur}, ${x.action}, ${x.decision}, le ${quand(x.date)}`),
+        x.reponse ? h("p", {}, h("strong", {}, x.reponse)) : h("form", { class: "ligne", onsubmit: agir(async () => {
+          await api("POST", `/signalements/${x.id}/reponse`, { reponse: choix.value }); await afficher(); dire("Réponse transmise à l'usager.");
+        }) }, h("label", {}, "Votre réponse", choix), h("button", { class: "principal" }, "Répondre")));
     }));
 }
 
@@ -499,9 +567,9 @@ function pageAttaques() {
 // --- Navigation ---
 
 const PAGES = {
-  usager: { demandes: ["Mes demandes", pageMesDemandes], nouvelle: ["Nouvelle demande", pageNouvelleDemande], recus: ["Partagés avec moi", pageRecus], journal: ["Qui a vu mes données ?", pageJournal] },
+  usager: { demandes: ["Mon tableau de bord", pageMesDemandes], nouvelle: ["Nouvelle demande", pageNouvelleDemande], recus: ["Partagés avec moi", pageRecus], journal: ["Qui a vu mes données ?", pageJournal] },
   agent: { dossiers: ["Dossiers", pageDossiers], ia: ["Agent IA", pageIA] },
-  superviseur: { validations: ["Validations", pageValidations], dossiers: ["Dossiers", pageDossiers], journal: ["Journal", pageJournal], ia: ["Agent IA", pageIA], soustraitant: ["Sous-traitant", pageSousTraitant] },
+  superviseur: { validations: ["Validations", pageValidations], signalements: ["Signalements", pageSignalements], dossiers: ["Dossiers", pageDossiers], journal: ["Journal", pageJournal], ia: ["Agent IA", pageIA], soustraitant: ["Sous-traitant", pageSousTraitant] },
 };
 
 // Fondu entre deux pages, quand le navigateur le permet.
@@ -517,6 +585,7 @@ async function afficher() {
   $("message").hidden = true;
   const marque = h("span", { class: "marque" }, "Kaman");
   document.body.classList.toggle("dehors", !moi);
+  if (!moi) lues = new Map(); // rien ne reste en mémoire après la déconnexion
   if (!moi) {
     affiche = null;
     $("entete").replaceChildren(marque);
@@ -534,7 +603,7 @@ async function afficher() {
     })));
   try {
     const contenu = await pages[courant][1]();
-    if (moi && onglet === courant) await montrer(contenu, courant !== affiche);
+    if (onglet === courant && moi) await montrer(contenu, courant !== affiche);
     affiche = courant;
   } catch (e) { dire(e.message, true); }
 }
