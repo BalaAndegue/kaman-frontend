@@ -15,10 +15,10 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
-PUBLIC = Path(__file__).resolve().parent / "public"
+PUBLIC = Path(__file__).resolve().parent / "dist"
 TAILLE_MAX = 512 * 1024
-CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; font-src 'self'; "
-       "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; "
+       "manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 
 
 def creer(serveur: str, racine: Path, nom: str, port: int) -> ThreadingHTTPServer:
@@ -93,6 +93,10 @@ def creer(serveur: str, racine: Path, nom: str, port: int) -> ThreadingHTTPServe
                 return self.legitime() and self.repondre(200, local)
             if self.path.startswith("/api/"):
                 return self.relayer()
+            # Application d'une seule page : un lien profond (/dossiers/…) ouvre index.html.
+            chemin = (PUBLIC / self.path.split("?", 1)[0].lstrip("/")).resolve()
+            if not (chemin.is_file() and PUBLIC in chemin.parents):
+                self.path = "/index.html"
             super().do_GET()
 
         do_POST = do_PUT = do_DELETE = relayer

@@ -1,0 +1,130 @@
+@import "tailwindcss";
+@import "@fontsource-variable/google-sans-flex";
+@import "@fontsource-variable/roboto";
+
+/* Icônes Material Symbols (Apache 2.0), réduites aux seules icônes utilisées : voir outils/icones.mjs */
+@font-face {
+  font-family: "Material Symbols Outlined";
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: block;
+  src: url("/polices/material-symbols-outlined.woff2") format("woff2");
+}
+
+@theme {
+  --font-sans: "Google Sans Flex Variable", "Google Sans", "Roboto Variable", system-ui, sans-serif;
+  --font-texte: "Roboto Variable", "Roboto", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "Roboto Mono", Menlo, monospace;
+
+  --color-fond: #f6f8fc;
+  --color-surface: #ffffff;
+  --color-surface-2: #f8fafd;
+  --color-encre: #1f1f1f;
+  --color-encre-2: #444746;
+  --color-encre-3: #5f6368;
+  --color-ligne: #e3e3e3;
+  --color-ligne-forte: #747775;
+
+  --color-bleu: #0b57d0;
+  --color-bleu-fonce: #0842a0;
+  --color-bleu-encre: #041e49;
+  --color-bleu-clair: #d3e3fd;
+  --color-bleu-pale: #c2e7ff;
+  --color-bleu-fond: #eaf1fb;
+  --color-lu: #f2f6fc;
+
+  --color-rouge: #b3261e;
+  --color-rouge-fonce: #8c1d18;
+  --color-rouge-pale: #fce8e6;
+  --color-rouge-encre: #8c1d18;
+  --color-vert: #146c2e;
+  --color-vert-pale: #e6f4ea;
+  --color-vert-encre: #0d4a1f;
+  --color-orange: #a14d00;
+  --color-orange-pale: #fef7e0;
+  --color-orange-encre: #6b3500;
+  --color-violet: #7b1fa2;
+  --color-violet-pale: #f3e8fd;
+  --color-indigo: #1c2a78;
+  --color-nuit: #131c55;
+  --color-or: #f2b233;
+
+  --shadow-carte: 0 1px 2px 0 rgb(60 64 67 / 0.3), 0 1px 3px 1px rgb(60 64 67 / 0.15);
+  --shadow-ligne: inset 1px 0 0 #dadce0, inset -1px 0 0 #dadce0, 0 1px 2px 0 rgb(60 64 67 / 0.3), 0 1px 3px 1px rgb(60 64 67 / 0.15);
+  --shadow-flottant: 0 4px 8px 3px rgb(60 64 67 / 0.15), 0 1px 3px rgb(60 64 67 / 0.3);
+  --shadow-recherche: 0 1px 1px 0 rgb(65 69 73 / 0.3), 0 1px 3px 1px rgb(65 69 73 / 0.15);
+
+  --animate-apparition: apparition 160ms cubic-bezier(0.2, 0, 0, 1);
+  --animate-fondu: fondu 160ms ease-out;
+  --animate-glisse: glisse 220ms cubic-bezier(0.2, 0, 0, 1);
+
+  @keyframes apparition {
+    from { opacity: 0; transform: translate(var(--tw-translate-x, 0), var(--tw-translate-y, 0)) scale(0.96); }
+  }
+  @keyframes fondu {
+    from { opacity: 0; }
+  }
+  @keyframes glisse {
+    from { opacity: 0; transform: translateY(8px); }
+  }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    @apply bg-fond font-texte text-encre;
+    font-size: 14px;
+  }
+  ::selection {
+    background: #c2e7ff;
+  }
+  :focus-visible {
+    outline-color: var(--color-bleu);
+  }
+  button {
+    cursor: pointer;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(0 0 0 / 0.2) transparent;
+  }
+}
+
+@layer components {
+  .icone {
+    font-family: "Material Symbols Outlined";
+    font-weight: normal;
+    font-style: normal;
+    line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
+    display: inline-block;
+    white-space: nowrap;
+    word-wrap: normal;
+    direction: ltr;
+    overflow: hidden;
+    flex-shrink: 0;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "liga";
+    font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+    user-select: none;
+  }
+  .icone-pleine {
+    font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 24;
+  }
+  .chiffre {
+    font-family: var(--font-mono);
+    word-break: break-all;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
