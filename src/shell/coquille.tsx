@@ -174,8 +174,8 @@ function Profil({ moi, petit }: { moi: Moi; petit?: boolean }) {
   const nom = moi.nom ?? moi.identifiant;
   const quitter = async () => {
     await envoyer("/deconnexion").catch(() => null);
-    naviguer("/");
     await oublierSession(client);
+    naviguer("/");
     annoncer("Vous êtes déconnecté. Les clés de cet onglet sont effacées.");
   };
   return (

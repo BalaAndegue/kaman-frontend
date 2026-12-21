@@ -114,8 +114,11 @@ export function useAction<A, R = unknown>(
 
 /** Après une déconnexion : on oublie tout ce que l'onglet a déchiffré, puis on revérifie la session. */
 export async function oublierSession(client: QueryClient) {
-  client.removeQueries({ predicate: (q) => q.queryKey[0] !== "config" && q.queryKey[0] !== "moi" });
+  await client.cancelQueries();
+  // D'abord la session : sans personne connectée, la coquille et ses pages se démontent.
   await client.resetQueries({ queryKey: CLES.moi });
+  // Puis tout ce que l'onglet avait chargé ou déchiffré.
+  client.removeQueries({ predicate: (q) => q.queryKey[0] !== "config" && q.queryKey[0] !== "moi" });
 }
 
 export const demanderIa = (chemin: string, corps?: unknown) => envoyer<ReponseIa>(`/ia/${chemin}`, corps);

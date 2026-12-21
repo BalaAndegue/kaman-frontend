@@ -300,7 +300,7 @@ export function Transparence() {
       )}
       <Confirmation ouvert={reset} onFermer={() => setReset(false)} titre="Réinitialiser la démonstration ?" icone="restart_alt" danger bouton="Réinitialiser"
         texte="Toutes les données de cette instance sont remplacées par le jeu fictif de départ." chargement={reinitialiser.isPending}
-        onConfirmer={async () => { await reinitialiser.mutateAsync(undefined); setReset(false); naviguer("/"); await oublierSession(client); annoncer("Démonstration réinitialisée. Reconnectez-vous."); }} />
+        onConfirmer={async () => { await reinitialiser.mutateAsync(undefined); setReset(false); await oublierSession(client); naviguer("/"); annoncer("Démonstration réinitialisée. Reconnectez-vous."); }} />
     </div>
   );
 }
