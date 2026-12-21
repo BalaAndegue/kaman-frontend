@@ -36,9 +36,21 @@ export function Coquille({ children }: { children: ReactNode }) {
 function CoquilleConnectee({ moi, children }: { moi: Moi; children: ReactNode }) {
   const [tiroir, setTiroir] = useState(false);       // navigation sur mobile
   const [replie, setReplie] = useState(() => localStorage.getItem("kaman.nav") === "repliee");
-  const { panneau, setPanneau } = useCoquille();
+  const { panneau, setPanneau, ouvrirRedaction, fermerRedaction, redaction } = useCoquille();
   const lieu = useLocation();
   useEffect(() => setTiroir(false), [lieu.pathname]);
+  // Raccourcis d'une messagerie : « / » cherche, « c » rédige, Échap ferme la rédaction.
+  useEffect(() => {
+    const touche = (e: KeyboardEvent) => {
+      const cible = e.target as HTMLElement;
+      if (e.key === "Escape" && redaction.ouverte) return fermerRedaction();
+      if (e.ctrlKey || e.metaKey || e.altKey || cible.closest("input, textarea, select, [contenteditable], [role=dialog]")) return;
+      if (e.key === "/") { e.preventDefault(); document.querySelector<HTMLInputElement>("header input[type=search]")?.focus(); }
+      if (e.key === "c" && moi.role === "usager") { e.preventDefault(); ouvrirRedaction(); }
+    };
+    window.addEventListener("keydown", touche);
+    return () => window.removeEventListener("keydown", touche);
+  }, [moi.role, ouvrirRedaction, fermerRedaction, redaction.ouverte]);
   useEffect(() => localStorage.setItem("kaman.nav", replie ? "repliee" : "ouverte"), [replie]);
 
   return (
