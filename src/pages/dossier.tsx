@@ -99,13 +99,22 @@ export function DossierUsager() {
               const lecteurs = vus[champ] ?? [];
               return (
                 <div key={champ} className={clsx("group relative rounded-xl p-4", ouvert ? "bg-surface-2" : "bg-encre/4")}>
-                  <p className="text-xs font-medium tracking-wide text-encre-3 uppercase">{c.libelle}</p>
+                  <p className="flex items-center gap-1.5 text-xs font-medium tracking-wide text-encre-3 uppercase">
+                    {c.libelle}
+                    {c.sensibilite === "elevee" && <span title="Donnée de sensibilité élevée : jamais transmise au sous-traitant" className="inline-flex items-center gap-0.5 rounded-full bg-rouge-pale px-1.5 py-px text-[10px] font-bold tracking-normal text-rouge-encre normal-case"><Icone nom="shield_lock" taille={12} />sensible</span>}
+                  </p>
                   <div className="mt-1 min-h-7 font-sans text-lg text-encre">
                     {!ouvert ? <span className="flex items-center gap-1.5 text-sm text-encre-3"><Icone nom="lock" taille={16} />Non partagé avec vous</span>
                       : contenu.isPending ? <Squelette className="h-6 w-40" />
                       : contenu.isError ? <span className="text-sm text-rouge">Lecture refusée</span>
                       : valeurs[champ] ?? "—"}
                   </div>
+                  {ouvert && contenu.data?.provenances[champ]?.modifie_le && (
+                    <p className="mt-1 flex items-center gap-1 text-xs text-encre-3">
+                      <Icone nom="history_edu" taille={14} />
+                      Corrigé par {({ usager: "vous", parent: "un parent", "personne de confiance": "une personne de confiance" } as Record<string, string>)[contenu.data.provenances[champ].origine] ?? contenu.data.provenances[champ].origine} le {dateLongue(contenu.data.provenances[champ].modifie_le!)}
+                    </p>
+                  )}
                   {ouvert && proprietaire && (
                     <p className="mt-2 text-xs leading-5 text-encre-3">
                       {lecteurs.length ? lecteurs.map((v) => (

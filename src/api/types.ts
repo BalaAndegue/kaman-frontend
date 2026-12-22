@@ -10,6 +10,8 @@ export interface Champ {
   aide?: string;
   section?: string;
   exemple?: string;
+  /** Membrane du champ : « elevee » pour un identifiant ou une donnée sensible (jamais vers le sous-traitant). */
+  sensibilite?: "normale" | "elevee";
 }
 
 export interface Finalite {
@@ -227,4 +229,5 @@ export interface ApercuSsi {
 
 export interface ReponseIa { texte: string; redacteur: string; masques?: string[]; signaux?: string[]; [cle: string]: unknown }
 
-export interface Contenu { valeurs: Record<string, string>; secondes: number | null; chiffres: string[] }
+export interface Provenance { origine: string; modifie_le: number | null }
+export interface Contenu { valeurs: Record<string, string>; secondes: number | null; chiffres: string[]; provenances: Record<string, Provenance> }

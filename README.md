@@ -17,7 +17,9 @@ Interface web de [kaman-backend](https://github.com/BalaAndegue/kaman-backend) :
 | **Administration Kaman** | Catalogue des structures affiliées, affiliation d'une nouvelle structure avec son superviseur. Aucune donnée personnelle |
 | **Sécurité (SSI)** | Intégrité du journal scellé, alertes, comptes : suspension, réactivation, mot de passe temporaire valable 24 h. Aucun accès au contenu |
 
-Chaque rôle dispose aussi de « Ce que voit un attaquant » (démonstration) : vol complet de la base, journal falsifié, écoute du réseau, dossier d'un collègue, ce que garde le sous-traitant.
+Chaque rôle dispose aussi de « Ce que voit un attaquant » (démonstration) : vol complet de la base, **fouille du terminal** (méthode du mémoire de master de T. F. F. Valère, Université de Yaoundé I, 2025 : mots-clés de données personnelles et valeurs déchiffrées cherchés dans les cookies, le stockage local, le stockage de session et IndexedDB, et comparaison des attributs du cookie avec les sites audités), journal falsifié, écoute du réseau, dossier d'un collègue, ce que garde le sous-traitant.
+
+Le navigateur ne garde aucune donnée personnelle : un seul cookie, `session` (aléatoire, HttpOnly, Secure, SameSite=Strict, 1 heure ; aucun cookie à travers le canal Kaman), une préférence d'affichage, et les dates de dernière visite rangées sous une empreinte du dossier, jamais sous son identifiant.
 
 ## Sécurité dans le navigateur
 
@@ -56,7 +58,7 @@ python3 client.py --serveur http://ADRESSE:8080    # puis http://localhost:5173
 ```bash
 npm run verifier                                    # types
 python tests/parcours.py http://localhost:5173      # parcours de recette dans un vrai navigateur (Playwright)
-python tests/parcours_structures.py http://localhost:5173   # ensuite : famille, droits, formulaire, affiliation
+python tests/parcours_structures.py http://localhost:5173   # ensuite : famille, droits, membrane, terminal, formulaire, affiliation
 ```
 
 Le parcours remet la démonstration à zéro puis rejoue l'histoire d'Amina d'un rôle à l'autre : accord donné puis refermé, lecture limitée dans le temps, champ non prévu refusé par le serveur, signalement et réponse, validation à deux personnes, envoi anonymisé, attaques simulées, affichage mobile. Il passe en HTTPS comme à travers le canal Kaman.

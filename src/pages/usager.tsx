@@ -21,8 +21,19 @@ import {
 
 // --- « Nouveau » : une activité que l'usager n'a pas encore vue ---
 
-const vuLe = (id: string) => Number(localStorage.getItem(`kaman.vu.${id}`) ?? 0);
-export const marquerVu = (id: string) => localStorage.setItem(`kaman.vu.${id}`, String(Math.floor(Date.now() / 1000)));
+// Le navigateur ne garde aucun identifiant de dossier en clair : seulement une empreinte (FNV-1a) et une date.
+const empreinte = (id: string) => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 0x01000193) >>> 0;
+  return h.toString(36);
+};
+const lireVus = (): Record<string, number> => {
+  for (const k of Object.keys(localStorage)) if (k.startsWith("kaman.vu.")) localStorage.removeItem(k); // ancien format
+  try { return JSON.parse(localStorage.getItem("kaman.vus") ?? "{}"); } catch { return {}; }
+};
+const vuLe = (id: string) => lireVus()[empreinte(id)] ?? 0;
+export const marquerVu = (id: string) =>
+  localStorage.setItem("kaman.vus", JSON.stringify({ ...lireVus(), [empreinte(id)]: Math.floor(Date.now() / 1000) }));
 const nouveau = (d: Dossier) => (d.activite ?? 0) > vuLe(d.id) && (d.lectures > 0 || d.tentatives > 0);
 
 export function resumeDossier(d: Dossier): string {
@@ -290,6 +301,7 @@ export function SignalementsUsager() {
 
 export function BoutonExport() {
   const moi = useMoiCourant();
+  const regles = useConfig().data?.regles;
   const client = useQueryClient();
   const [encours, setEncours] = useState(false);
   const exporter = async () => {
@@ -300,7 +312,19 @@ export function BoutonExport() {
       const journal = await api<{ entrees: LigneJournal[] }>("GET", "/journal");
       const donnees = {
         exporte_le: new Date().toISOString(), identifiant: moi.identifiant,
-        dossiers: dossiers.map((d, i) => ({ ...d, valeurs: contenus[i].valeurs })), journal: journal.entrees,
+        // Format structuré et lisible par machine : chaque valeur garde sa membrane (finalités, sensibilité, provenance).
+        dossiers: dossiers.map((d, i) => {
+          const regle = regles?.[d.service];
+          return {
+            ...d, valeurs: contenus[i].valeurs,
+            champs: Object.fromEntries(Object.entries(contenus[i].valeurs).map(([k, valeur]) => [k, {
+              libelle: regle?.champs[k]?.libelle ?? k, valeur, sensibilite: regle?.champs[k]?.sensibilite ?? "normale",
+              finalites: regle ? Object.values(regle.finalites).filter((f) => f.champs.includes(k)).map((f) => f.libelle) : [],
+              ...contenus[i].provenances[k],
+            }])),
+          };
+        }),
+        journal: journal.entrees,
         note: "Copie de vos données, déchiffrées dans votre navigateur (loi n° 2024/017, droit d'accès).",
       };
       const lien = document.createElement("a");

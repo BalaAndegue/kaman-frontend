@@ -69,6 +69,7 @@ export function EditeurFormulaire() {
       if (!utilises.has(k)) p.push(`« ${c.libelle} » ne sert aucune finalité : le serveur refusera de le publier.`);
       if ((c.type === "choix") && (c.choix?.filter(Boolean).length ?? 0) < 2) p.push(`« ${c.libelle} » : une liste fermée demande au moins deux choix.`);
     }
+    for (const k of r.sous_traitance.champs) if (r.champs[k]?.sensibilite === "elevee") p.push(`« ${r.champs[k].libelle} » est de sensibilité élevée : il ne peut pas partir chez le sous-traitant.`);
     for (const [k, f] of Object.entries(r.finalites)) if (!f.champs.length) p.push(`La finalité « ${f.libelle || k} » n'ouvre aucun champ.`);
     return p;
   }, [r]);
@@ -151,6 +152,14 @@ export function EditeurFormulaire() {
                   <div className="mt-3 grid gap-3 md:grid-cols-2">
                     <TexteChamp libelle="Section" value={c.section ?? ""} onChange={(e) => majChamp(k, (x) => { x.section = e.target.value; })} />
                     <TexteChamp libelle="Aide affichée à l'usager" value={c.aide ?? ""} onChange={(e) => majChamp(k, (x) => { x.aide = e.target.value; })} />
+                    <ChoixChamp className="md:col-span-2" libelle="Sensibilité" value={c.sensibilite ?? "normale"}
+                      options={[["normale", "Normale"], ["elevee", "Élevée : identifie la personne ou donnée sensible"]]}
+                      aide="Une donnée de sensibilité élevée est signalée à l'usager et ne part jamais chez le sous-traitant."
+                      onChange={(e) => maj((x) => {
+                        const niveau = e.target.value as "normale" | "elevee";
+                        x.champs[k].sensibilite = niveau;
+                        if (niveau === "elevee") x.sous_traitance.champs = x.sous_traitance.champs.filter((z) => z !== k);
+                      })} />
                   </div>
                   {c.type === "choix" && (
                     <ZoneTexte className="mt-3" libelle="Choix proposés, un par ligne" rows={3} value={(c.choix ?? []).join("\n")}
@@ -205,7 +214,7 @@ export function EditeurFormulaire() {
                   onChange={(e) => maj((x) => { x.statuts = e.target.value.split(",").map((t) => t.trim()).filter(Boolean); })} />
                 <div className="md:col-span-2">
                   <p className="mb-1 text-sm font-medium text-encre">Statistiques transmises au sous-traitant (listes fermées seulement)</p>
-                  {Object.entries(r.champs).filter(([, c]) => c.type === "choix" || c.type === "oui_non").map(([k, c]) => (
+                  {Object.entries(r.champs).filter(([, c]) => (c.type === "choix" || c.type === "oui_non") && c.sensibilite !== "elevee").map(([k, c]) => (
                     <Case key={k} coche={r.sous_traitance.champs.includes(k)} onChange={(v) => maj((x) => {
                       x.sous_traitance.champs = v ? [...x.sous_traitance.champs, k] : x.sous_traitance.champs.filter((y) => y !== k);
                     })}>{c.libelle}</Case>

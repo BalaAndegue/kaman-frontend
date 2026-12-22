@@ -5,7 +5,7 @@ import { useAnnonce } from "../ui/surfaces";
 import { ErreurApi, envoyer, obtenir } from "./client";
 import type {
   Formulaire, Membre, Requete, Structure, Tutelle,
-  ApercuSsi, CompteSsi, Config, Contenu, Demande, Dossier, Journal, Moi, Partage, ReponseIa, Signalement, SousTraitance,
+  ApercuSsi, CompteSsi, Config, Contenu, Provenance, Demande, Dossier, Journal, Moi, Partage, ReponseIa, Signalement, SousTraitance,
 } from "./types";
 
 export const CLES = {
@@ -88,11 +88,12 @@ export const useStructures = (actif = true) =>
 
 /** Lecture d'un dossier : le coffre re-scelle les clés pour cet onglet, qui déchiffre lui-même. */
 export async function lireDossier(id: string, finalite = ""): Promise<Contenu> {
-  const r = await envoyer<{ champs: Record<string, ValeurChiffree>; secondes: number | null }>(
+  const r = await envoyer<{ champs: Record<string, ValeurChiffree & Partial<Provenance>>; secondes: number | null }>(
     `/dossiers/${id}/lecture`, { finalite, cle_publique: await maClePublique() });
   const valeurs: Record<string, string> = {};
   await Promise.all(Object.entries(r.champs).map(async ([champ, v]) => { valeurs[champ] = await dechiffrer(id, champ, v); }));
-  return { valeurs, secondes: r.secondes, chiffres: Object.values(r.champs).map((v) => v.chiffre) };
+  const provenances = Object.fromEntries(Object.entries(r.champs).map(([k, v]) => [k, { origine: v.origine ?? "usager", modifie_le: v.modifie_le ?? null }]));
+  return { valeurs, secondes: r.secondes, chiffres: Object.values(r.champs).map((v) => v.chiffre), provenances };
 }
 
 /** Contenu déchiffré, gardé en mémoire de l'onglet seulement (jamais dans le stockage du navigateur). */

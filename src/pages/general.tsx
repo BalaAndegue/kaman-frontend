@@ -1,4 +1,5 @@
 // Pages communes : journal, compte, transparence (attaques simulées), assistant, page introuvable.
+import { AuditNavigateur } from "./audit";
 import { useMoiCourant } from "../shell/coquille";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
@@ -236,6 +237,11 @@ export function Transparence() {
             <p className="mt-2 text-xs text-encre-3">Les identifiants de connexion figurent dans la base ; les valeurs, jamais. La clé du coffre n'est pas dans la base.</p>
           </>
         )}
+      </CarteAttaque>
+
+      <CarteAttaque icone="travel_explore" titre="Fouiller le terminal de l'usager" ton="orange"
+        texte="Méthode du mémoire de master de l'Université de Yaoundé I (2025) sur les cookies : on cherche des données personnelles dans tout ce que le site laisse dans le navigateur, et on note les attributs de sécurité du cookie.">
+        <AuditNavigateur Verdict={Verdict} />
       </CarteAttaque>
 
       <CarteAttaque icone="edit_note" titre="Maquiller le journal" texte="Un administrateur malveillant transforme un refus en accès autorisé, sur une copie du journal, puis on revérifie la chaîne." ton="orange">

@@ -56,6 +56,7 @@ group
 groups
 help
 history
+history_edu
 home
 hourglass_top
 how_to_reg
@@ -67,6 +68,7 @@ ink_eraser
 insights
 key
 label
+language
 link_off
 list
 list_alt
@@ -92,6 +94,7 @@ person_add
 person_check
 person_off
 person_search
+phone
 play_arrow
 policy
 preview
@@ -113,6 +116,7 @@ send
 settings
 share
 shield
+shield_lock
 start
 summarize
 swap_horiz

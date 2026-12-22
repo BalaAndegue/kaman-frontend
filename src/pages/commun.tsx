@@ -1,7 +1,7 @@
 // Éléments partagés : lecture du journal en langage clair, « vu par », demandes d'accès, dialogues.
 import clsx from "clsx";
 import { useState } from "react";
-import { envoyer } from "../api/client";
+import { api, envoyer } from "../api/client";
 import { CLES, chiffrerChamps, useAction, useConfig, useMoi } from "../api/hooks";
 import type { Config, Demande, LigneJournal, Regle } from "../api/types";
 import { dateComplete, dateListe, minuteur, nomActeur, pluriel, relatif } from "../lib/format";
@@ -257,7 +257,7 @@ export function DialogueCorriger({ ouvert, onFermer, dossierId, champ, regle, ac
   const c = regle.champs[champ];
   const corriger = useAction(async () => {
     const chiffre = await chiffrerChamps(config!.cle_coffre, dossierId, { [champ]: valeur.trim() });
-    return envoyer(`/dossiers/${dossierId}/champs/${champ}`, { valeur: chiffre[champ], mot_de_passe: motDePasse });
+    return api("PUT", `/dossiers/${dossierId}/champs/${champ}`, { valeur: chiffre[champ], mot_de_passe: motDePasse });
   }, { invalider: [CLES.contenu(dossierId), CLES.journal, CLES.dossiers], succes: `${c.libelle} corrigé. L'ancienne valeur et sa clé sont remplacées.` });
   return (
     <Dialogue ouvert={ouvert} onFermer={onFermer} titre={`Corriger : ${c.libelle.toLowerCase()}`} icone="edit" actions={<>

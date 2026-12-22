@@ -5,9 +5,10 @@
 Accord parental, demande de droit et réponse, partage de groupe, publication d'un formulaire,
 affiliation d'une structure, inscription d'un mineur et rattachement au parent.
 """
-import asyncio, re, sys
+import asyncio, re, sys, time
 from playwright.async_api import async_playwright, expect
 B=sys.argv[1] if len(sys.argv) > 1 else "http://localhost:5173"
+MDP="demo-kaman-2026"
 NOMS={"kaman":"Administration Kaman"}
 async def main():
     err=[]
@@ -43,6 +44,23 @@ async def main():
         await expect(dlg.get_by_text("Partage de groupe : 2 personnes")).to_be_visible()
         await dlg.get_by_role("checkbox").first.click(); await dlg.get_by_role("button",name="Partager").click()
         await expect(a.get_by_text(re.compile("Partage ouvert à joseph, lina"))).to_be_visible(); s("partage de groupe")
+        # 3 bis. membrane : sensibilité affichée, provenance après correction
+        await expect(a.locator("#contenu span[title^=\"Donnée de sensibilité élevée\"]").first).to_be_visible()
+        await a.get_by_role("button", name="Corriger : téléphone ou e-mail").click(force=True)
+        dlg = a.get_by_role("dialog"); await dlg.get_by_label("Téléphone ou e-mail").fill("677 00 11 22")
+        await dlg.get_by_label("Votre mot de passe").fill(MDP); await dlg.get_by_role("button", name="Enregistrer").click()
+        await expect(a.get_by_text(re.compile("Corrigé par vous le"))).to_be_visible(timeout=15000); s("sensibilité et provenance affichées")
+        # 3 ter. le terminal : cookie conforme, aucun identifiant ni valeur dans les stockages (méthode du mémoire UY1)
+        cookies = await c.cookies()  # à travers le canal Kaman (HTTP), la session vit dans le canal : aucun cookie
+        assert [k["name"] for k in cookies] in (["session"], []), cookies
+        for k in cookies:
+            assert k["httpOnly"] and k["secure"] and k["sameSite"] == "Strict", k
+            assert 0 < k["expires"] - time.time() <= 3600 + 60, k
+        stock = await a.evaluate("JSON.stringify({...localStorage, ...sessionStorage})")
+        for interdit in ("kaman.vu.", "677 00 11 22", "Amina", "USG-"):
+            assert interdit not in stock, (interdit, stock)
+        await aller(a, "/transparence"); await a.get_by_role("button", name="Fouiller ce navigateur").click()
+        await expect(a.get_by_text("Aucune donnée personnelle sur ce terminal")).to_be_visible(); s("terminal propre, cookie conforme")
         await c.close()
 
         c,m=await ouvrir("marc"); await m.wait_for_timeout(1500)
