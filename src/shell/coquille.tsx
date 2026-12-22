@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router";
 import { envoyer, transportActuel } from "../api/client";
-import { oublierSession, useApercuSsi, useConfig, useDemandes, useDossiers, useMoi, useSignalements } from "../api/hooks";
+import { oublierSession, useApercuSsi, useConfig, useDemandes, useDossiers, useMoi, useRequetes, useSignalements, useTutelle } from "../api/hooks";
 import type { Moi } from "../api/types";
 import { minuteur } from "../lib/format";
 import { useMinuteur } from "../lib/temps";
@@ -128,7 +128,7 @@ function BarreHaut({ moi, onMenu }: { moi: Moi; onMenu: () => void }) {
   const [focus, setFocus] = useState(false);
   const lieu = useLocation();
   useEffect(() => setRecherche(""), [lieu.pathname, setRecherche]);
-  const indice = { usager: "Rechercher dans mes dossiers", agent: "Rechercher un dossier, un statut", superviseur: "Rechercher dans le service", ssi: "Rechercher un compte, un événement" }[moi.role];
+  const indice = { usager: "Rechercher dans mes dossiers", agent: "Rechercher un dossier, un statut", superviseur: "Rechercher dans le service", ssi: "Rechercher un compte, un événement", admin: "Rechercher une structure" }[moi.role];
   return (
     <header className="flex h-16 shrink-0 items-center gap-1 px-2 md:gap-2">
       <BoutonIcone icone="menu" libelle="Menu principal" taille={48} onClick={onMenu} className="max-md:hidden" />
@@ -225,9 +225,11 @@ function Profil({ moi, petit }: { moi: Moi; petit?: boolean }) {
 function useCompteurs(moi: Moi) {
   const r = moi.role;
   const dossiers = useDossiers(r === "usager" || r === "agent");
-  const demandes = useDemandes(r !== "ssi");
+  const demandes = useDemandes(r !== "ssi" && r !== "admin");
   const signalements = useSignalements(r === "superviseur");
   const apercu = useApercuSsi(r === "ssi");
+  const requetes = useRequetes(r === "superviseur");
+  const tutelle = useTutelle(r === "usager");
   const regles = useConfig().data?.regles;
   return useMemo(() => {
     const premier = moi.service && regles ? regles[moi.service]?.statuts[0] : "en attente";
@@ -238,8 +240,10 @@ function useCompteurs(moi: Moi) {
       en_attente: dossiers.data?.filter((d) => d.affecte && d.statut === premier && !d.expire).length ?? 0,
       signalements: signalements.data?.filter((s) => !s.reponse).length ?? 0,
       alertes: apercu.data?.refus_7_jours ?? 0,
+      requetes: requetes.data?.filter((q) => q.etat === "ouverte").length ?? 0,
+      famille: tutelle.data?.enfants.reduce((n, e) => n + (e.tutelle === "en attente" ? 1 : 0) + e.dossiers.filter((d) => d.accord_parental === "en attente").length, 0) ?? 0,
     };
-  }, [dossiers.data, demandes.data, signalements.data, apercu.data, moi.service, regles]);
+  }, [dossiers.data, demandes.data, signalements.data, apercu.data, requetes.data, tutelle.data, moi.service, regles]);
 }
 
 function Navigation({ moi, replie, mobile }: { moi: Moi; replie: boolean; mobile?: boolean }) {
@@ -300,6 +304,7 @@ function useActionPrincipale(moi: Moi) {
       return naviguer(suivant ? `/dossiers/${suivant.id}` : "/");
     }
     if (moi.role === "superviseur") return naviguer("/validations");
+    if (moi.role === "admin") return naviguer("/?nouvelle=1");
     return naviguer("/?verifier=1");
   };
 }

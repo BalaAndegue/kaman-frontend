@@ -40,12 +40,13 @@ export function Journal() {
   const lignes = (journal.data?.entrees ?? []).filter((l) =>
     (onglet === "tout" || (onglet === "refus" ? l.decision === "refusé" : !l.vous))
     && correspond(recherche, l.acteur, l.action, l.motif, l.pseudonyme, l.champs, l.finalite));
-  const titre = { usager: "Qui a vu mes données ?", agent: "Mon activité", superviseur: "Journal du service", ssi: "Journal global" }[moi.role];
+  const titre = { usager: "Qui a vu mes données ?", agent: "Mon activité", superviseur: "Journal du service", ssi: "Journal global", admin: "Journal" }[moi.role];
   const sous = {
     usager: "Chaque lecture, chaque refus, chaque décision qui touche vos dossiers. Le journal est écrit avant la remise des clés : pas de lecture sans trace.",
     agent: "Tout ce que vous avez fait, tel que l'usager le voit dans son propre journal.",
     superviseur: "Toutes les opérations du service, refus compris.",
     ssi: "Toutes les lignes, tous services : vous voyez qui a fait quoi, jamais les valeurs.",
+    admin: "Les opérations d'administration : affiliations, comptes créés, formulaires publiés.",
   }[moi.role];
   const integrite = journal.data?.integrite;
   return (

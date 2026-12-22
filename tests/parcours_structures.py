@@ -1,0 +1,83 @@
+"""Parcours des fonctions de structure, de famille et de droits (à lancer après tests/parcours.py, sur une démo neuve).
+
+    python tests/parcours_structures.py http://localhost:5173
+
+Accord parental, demande de droit et réponse, partage de groupe, publication d'un formulaire,
+affiliation d'une structure, inscription d'un mineur et rattachement au parent.
+"""
+import asyncio, re, sys
+from playwright.async_api import async_playwright, expect
+B=sys.argv[1] if len(sys.argv) > 1 else "http://localhost:5173"
+NOMS={"kaman":"Administration Kaman"}
+async def main():
+    err=[]
+    async with async_playwright() as p:
+        nav=await p.chromium.launch(channel="chrome")
+        async def ctx_(i):
+            ctx=await nav.new_context(viewport={"width":1440,"height":900},locale="fr-FR"); pg=await ctx.new_page()
+            pg.on("pageerror",lambda e:err.append(f"{i}: {e}")); pg.on("console",lambda m:m.type=="error" and err.append(f"{i}: {m.text}"))
+            return ctx,pg
+        async def ouvrir(i):
+            ctx,pg=await ctx_(i); await pg.goto(B)
+            await pg.get_by_role("button",name=re.compile(rf"^{NOMS.get(i,i.capitalize())}\b.*·",re.I)).first.click()
+            await expect(pg.locator("#contenu")).to_be_visible(timeout=15000); return ctx,pg
+        async def aller(pg,c):
+            await pg.evaluate("c => { history.pushState({}, '', c); dispatchEvent(new PopStateEvent('popstate')); }",c); await pg.wait_for_timeout(1200)
+        s=lambda t: print("·",t,flush=True)
+
+        # 1. accord parental puis l'agent du lycée peut ouvrir
+        c,a=await ouvrir("amina"); await aller(a,"/famille")
+        await a.get_by_role("button",name="Donner mon accord").click()
+        await expect(a.get_by_text("accordé",exact=True)).to_be_visible(); s("accord parental donné")
+        # 2. demande de droit
+        await aller(a,"/droits")
+        await a.get_by_label("Structure").select_option(label="Mairie (fictive) : demande de rendez-vous")
+        await a.get_by_label("Droit exercé").select_option(index=2)
+        await a.get_by_label("Précision (facultatif)").fill("Merci de corriger l'orthographe de mon nom.")
+        await a.get_by_role("button",name="Envoyer la demande").click()
+        await expect(a.get_by_text("ouverte",exact=True)).to_be_visible(); s("demande de droit envoyée")
+        # 3. partage de groupe
+        await aller(a,"/dossiers"); await a.locator("#contenu a[href^='/dossiers/']").filter(has_text="Mairie").first.click(); await a.wait_for_timeout(1500)
+        await a.get_by_role("button",name=re.compile("Partager")).first.click()
+        dlg=a.get_by_role("dialog"); await dlg.get_by_label("Identifiant(s)").fill("joseph, lina")
+        await expect(dlg.get_by_text("Partage de groupe : 2 personnes")).to_be_visible()
+        await dlg.get_by_role("checkbox").first.click(); await dlg.get_by_role("button",name="Partager").click()
+        await expect(a.get_by_text(re.compile("Partage ouvert à joseph, lina"))).to_be_visible(); s("partage de groupe")
+        await c.close()
+
+        c,m=await ouvrir("marc"); await m.wait_for_timeout(1500)
+        await m.locator("#contenu a[href^='/dossiers/']").first.click(); await m.wait_for_timeout(2500); await expect(m.get_by_text("Traiter l'inscription")).to_be_visible(); s("Marc ouvre le dossier de Lina après l'accord"); await c.close()
+
+        # 4. Sophie répond
+        c,so=await ouvrir("sophie"); await aller(so,"/droits")
+        await so.get_by_label("Réponse à l'usager").fill("Corrigé dans notre registre le jour même.")
+        await so.get_by_role("button",name="Répondre").click(); await expect(so.get_by_text("Aucune demande en attente")).to_be_visible(); s("sophie a répondu"); await c.close()
+        c,a=await ouvrir("amina"); await aller(a,"/droits"); await expect(a.get_by_text("Corrigé dans notre registre le jour même.")).to_be_visible(); s("amina lit la réponse"); await c.close()
+
+        # 5. Rose publie une nouvelle version
+        c,r=await ouvrir("rose"); await aller(r,"/formulaire")
+        await r.get_by_role("button",name="Ajouter un champ").click(); await r.wait_for_timeout(300)
+        lib=r.get_by_label("Libellé").last; await lib.fill("Établissement d'origine")
+        await r.get_by_role("button",name="Publier la nouvelle version").click()
+        await expect(r.get_by_text(re.compile(r"Version 1\.1 publiée"))).to_be_visible(); s("formulaire v1.1 publié"); await c.close()
+
+        # 6. Administration : affilier une clinique
+        c,k=await ouvrir("kaman"); await k.get_by_role("button",name="Affilier une structure").first.click()
+        dlg=k.get_by_role("dialog")
+        for l,v in [("Identifiant de la structure","clinique"),("Catégorie","Santé"),("Intitulé du formulaire","Clinique (fictive) : prise de rendez-vous"),("Responsable du traitement","Clinique de démonstration"),("Identifiant du superviseur","yvan"),("Nom affiché du superviseur","Yvan (superviseur)")]:
+            await dlg.get_by_label(l).fill(v)
+        await dlg.get_by_role("button",name="Affilier").click()
+        await expect(k.get_by_text("Compte du superviseur créé")).to_be_visible(); s("clinique affiliée"); await c.close()
+
+        # 7. inscription d'un mineur
+        c,n=await ctx_("eleve"); await n.goto(B); await n.get_by_role("button",name="Créer un compte").click()
+        await n.get_by_label("Identifiant",exact=True).fill("eleve_test"); await n.get_by_label("Mot de passe",exact=True).fill("une phrase assez longue")
+        await n.get_by_label("Confirmer le mot de passe").fill("une phrase assez longue"); await n.get_by_text("J'ai moins de 18 ans").click()
+        await n.get_by_label("Identifiant Kaman de mon parent").fill("amina"); await n.get_by_role("button",name="Créer et entrer").click()
+        await expect(n.get_by_text("Rattachement à votre parent en attente")).to_be_visible(timeout=15000); s("mineur inscrit, en attente"); await c.close()
+        c,a=await ouvrir("amina"); await aller(a,"/famille"); await a.get_by_role("button",name="Je suis son parent").click()
+        await expect(a.get_by_text("Rattachement accepté")).to_be_visible(); s("parent accepte le rattachement"); await c.close()
+        await nav.close()
+    if err: sys.exit("Erreurs dans la console :\n" + "\n".join(err))
+    print("Parcours structures : tout est conforme.")
+asyncio.run(main())

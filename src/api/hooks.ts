@@ -4,6 +4,7 @@ import { chiffrer, dechiffrer, maClePublique, type ValeurChiffree } from "../cry
 import { useAnnonce } from "../ui/surfaces";
 import { ErreurApi, envoyer, obtenir } from "./client";
 import type {
+  Formulaire, Membre, Requete, Structure, Tutelle,
   ApercuSsi, CompteSsi, Config, Contenu, Demande, Dossier, Journal, Moi, Partage, ReponseIa, Signalement, SousTraitance,
 } from "./types";
 
@@ -19,6 +20,11 @@ export const CLES = {
   apercuSsi: ["ssi", "apercu"],
   soustraitance: ["sous-traitance"],
   contenu: (id: string, finalite = "") => ["contenu", id, finalite],
+  requetes: ["requetes"],
+  tutelle: ["tutelle"],
+  formulaire: ["formulaire"],
+  equipe: ["equipe"],
+  structures: ["structures"],
 } as const;
 
 const minute = 60_000;
@@ -64,6 +70,21 @@ export const useApercuSsi = (actif = true) =>
 
 export const useSousTraitance = (actif = true) =>
   useQuery({ queryKey: CLES.soustraitance, queryFn: () => obtenir<SousTraitance>("/sous-traitance"), enabled: actif });
+
+export const useRequetes = (actif = true) =>
+  useQuery({ queryKey: CLES.requetes, queryFn: () => obtenir<Requete[]>("/requetes"), enabled: actif, refetchInterval: minute });
+
+export const useTutelle = (actif = true) =>
+  useQuery({ queryKey: CLES.tutelle, queryFn: () => obtenir<Tutelle>("/tutelle"), enabled: actif, refetchInterval: minute });
+
+export const useFormulaire = (actif = true) =>
+  useQuery({ queryKey: CLES.formulaire, queryFn: () => obtenir<Formulaire>("/formulaire"), enabled: actif });
+
+export const useEquipe = (actif = true) =>
+  useQuery({ queryKey: CLES.equipe, queryFn: () => obtenir<Membre[]>("/equipe"), enabled: actif });
+
+export const useStructures = (actif = true) =>
+  useQuery({ queryKey: CLES.structures, queryFn: () => obtenir<Structure[]>("/admin/structures"), enabled: actif });
 
 /** Lecture d'un dossier : le coffre re-scelle les clés pour cet onglet, qui déchiffre lui-même. */
 export async function lireDossier(id: string, finalite = ""): Promise<Contenu> {

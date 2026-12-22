@@ -11,9 +11,10 @@ Interface web de [kaman-backend](https://github.com/BalaAndegue/kaman-backend) :
 
 | Rôle | Espace |
 |---|---|
-| **Usager** | Tableau de bord, dossiers déchiffrés dans le navigateur, « Vu par » sous chaque information, demandes d'accès à accepter (5, 15 ou 60 min) ou refuser, partage de champs à une personne de confiance, corrections, effacement, signalement d'un accès, export complet de ses données |
+| **Usager** | Tableau de bord avec statistiques calculées dans le navigateur, famille (rattachement d'un mineur, accord parental), « Mes droits » (accès, rectification, effacement, opposition, portabilité), partage de groupe, dossiers déchiffrés dans le navigateur, « Vu par » sous chaque information, demandes d'accès à accepter (5, 15 ou 60 min) ou refuser, partage de champs à une personne de confiance, corrections, effacement, signalement d'un accès, export complet de ses données |
 | **Agent** | Boîte de dossiers sous pseudonyme ; un dossier s'ouvre *pour une finalité* et ne montre que ses champs ; accès exceptionnel motivé (l'assistant masque les noms), validé par un superviseur ou par la personne concernée, refermé seul à échéance |
-| **Superviseur** | Vue d'ensemble, validations (règle des deux personnes), réponses aux signalements, statistiques anonymisées envoyées au sous-traitant, purge des dossiers échus |
+| **Superviseur** | Vue d'ensemble, validations (règle des deux personnes), réponses aux signalements, statistiques anonymisées envoyées au sous-traitant, purge des dossiers échus ; **éditeur du formulaire** de la structure (champs typés, sections, finalités, contrôle de minimisation, aperçu, versions), équipe d'agents, demandes de droits des usagers |
+| **Administration Kaman** | Catalogue des structures affiliées, affiliation d'une nouvelle structure avec son superviseur. Aucune donnée personnelle |
 | **Sécurité (SSI)** | Intégrité du journal scellé, alertes, comptes : suspension, réactivation, mot de passe temporaire valable 24 h. Aucun accès au contenu |
 
 Chaque rôle dispose aussi de « Ce que voit un attaquant » (démonstration) : vol complet de la base, journal falsifié, écoute du réseau, dossier d'un collègue, ce que garde le sous-traitant.
@@ -55,6 +56,7 @@ python3 client.py --serveur http://ADRESSE:8080    # puis http://localhost:5173
 ```bash
 npm run verifier                                    # types
 python tests/parcours.py http://localhost:5173      # parcours de recette dans un vrai navigateur (Playwright)
+python tests/parcours_structures.py http://localhost:5173   # ensuite : famille, droits, formulaire, affiliation
 ```
 
 Le parcours remet la démonstration à zéro puis rejoue l'histoire d'Amina d'un rôle à l'autre : accord donné puis refermé, lecture limitée dans le temps, champ non prévu refusé par le serveur, signalement et réponse, validation à deux personnes, envoi anonymisé, attaques simulées, affichage mobile. Il passe en HTTPS comme à travers le canal Kaman.

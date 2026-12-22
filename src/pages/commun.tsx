@@ -7,12 +7,14 @@ import type { Config, Demande, LigneJournal, Regle } from "../api/types";
 import { dateComplete, dateListe, minuteur, nomActeur, pluriel, relatif } from "../lib/format";
 import { useMinuteur } from "../lib/temps";
 import { LIBELLES_ROLE } from "../shell/navigation";
+import { iconeStructure } from "../shell/redaction";
 import { Avatar, Bouton, Bulle, Icone, Puce } from "../ui/base";
 import { Case, ChoixChamp, Segments, TexteChamp } from "../ui/champ";
 import { Dialogue } from "../ui/surfaces";
 
-export const libelleService = (s: string | null | undefined) => (s === "mairie" ? "Mairie" : s === "universite" ? "Université" : "Kaman");
-export const iconeService = (s: string | null | undefined) => (s === "mairie" ? "account_balance" : s === "universite" ? "school" : "shield");
+const NOMS_SERVICE: Record<string, string> = { mairie: "Mairie", universite: "Université", lycee: "Lycée", clinique: "Clinique" };
+export const libelleService = (s: string | null | undefined) => (s ? NOMS_SERVICE[s] ?? s[0].toUpperCase() + s.slice(1).replace(/_/g, " ") : "Kaman");
+export const iconeService = (s: string | null | undefined) => (s ? iconeStructure(s) : "shield");
 
 export function champsLisibles(regle: Regle | undefined, champs: string | string[]): string {
   const liste = Array.isArray(champs) ? champs : champs.split(",").map((c) => c.trim()).filter(Boolean);
@@ -214,17 +216,23 @@ export function DialoguePartager({ ouvert, onFermer, dossierId, regle }: { ouver
   const [champs, setChamps] = useState<string[]>([]);
   const [jours, setJours] = useState(7);
   const [modifier, setModifier] = useState(false);
-  const partager = useAction(() => envoyer(`/dossiers/${dossierId}/partages`, { identifiant: identifiant.trim().toLowerCase(), champs, jours, modifier }), {
-    invalider: [CLES.partages, CLES.journal], succes: `Partage ouvert à ${identifiant} pour ${pluriel(jours, "jour")}. Vous pouvez le retirer à tout moment.`,
+  const personnes = [...new Set(identifiant.split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean))];
+  // Partage de groupe : un partage par personne, chacun journalisé et révocable séparément.
+  const partager = useAction(async () => {
+    for (const p of personnes) await envoyer(`/dossiers/${dossierId}/partages`, { identifiant: p, champs, jours, modifier });
+  }, {
+    invalider: [CLES.partages, CLES.journal],
+    succes: `Partage ouvert à ${personnes.join(", ")} pour ${pluriel(jours, "jour")}. Vous pouvez le retirer à tout moment, personne par personne.`,
   });
   return (
     <Dialogue ouvert={ouvert} onFermer={onFermer} titre="Partager une partie du dossier" icone="share" actions={<>
       <Bouton variante="texte" onClick={onFermer}>Annuler</Bouton>
-      <Bouton icone="share" disabled={!identifiant.trim() || !champs.length} chargement={partager.isPending}
+      <Bouton icone="share" disabled={!personnes.length || !champs.length} chargement={partager.isPending}
         onClick={async () => { await partager.mutateAsync(undefined); onFermer(); }}>Partager</Bouton>
     </>}>
       <div className="space-y-4">
-        <TexteChamp libelle="Identifiant de la personne" value={identifiant} onChange={(e) => setIdentifiant(e.target.value)} icone="person" autoComplete="off" aide="Un autre usager de Kaman, par exemple « joseph »." />
+        <TexteChamp libelle="Identifiant(s)" value={identifiant} onChange={(e) => setIdentifiant(e.target.value)} icone="group" autoComplete="off"
+          aide={personnes.length > 1 ? `Partage de groupe : ${personnes.length} personnes, chacune avec son propre accès révocable.` : "Un autre usager de Kaman, par exemple « joseph ». Séparez par des virgules pour partager à un groupe."} />
         <div>
           <p className="mb-1 text-sm font-medium text-encre">Ce qu'elle pourra voir</p>
           {Object.entries(regle.champs).map(([k, c]) => (

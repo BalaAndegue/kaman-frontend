@@ -42,6 +42,11 @@ const SousTraitance = charger(superviseur, "SousTraitance");
 const Journal = charger(general, "Journal"), Transparence = charger(general, "Transparence"), Compte = charger(general, "Compte");
 const PageAssistant = charger(general, "PageAssistant"), Introuvable = charger(general, "Introuvable");
 const Securite = charger(ssi, "Securite"), Comptes = charger(ssi, "Comptes");
+const structure = () => import("./pages/structure");
+const famille = () => import("./pages/famille");
+const EditeurFormulaire = charger(structure, "EditeurFormulaire"), Equipe = charger(structure, "Equipe");
+const DroitsStructure = charger(structure, "DroitsStructure"), Structures = charger(structure, "Structures");
+const Famille = charger(famille, "Famille"), MesDroits = charger(famille, "MesDroits"), Confidentialite = charger(famille, "Confidentialite");
 
 function AttentePage() {
   return (
@@ -57,19 +62,22 @@ const COMMUNES: Record<string, ReactElement> = {
   "/transparence": <Transparence />,
   "/compte": <Compte />,
   "/assistant": <PageAssistant />,
+  "/confidentialite": <Confidentialite />,
 };
 
 const ROUTES: Record<Role, Record<string, ReactElement>> = {
   usager: {
     "/": <AccueilUsager />, "/dossiers": <MesDossiers />, "/dossiers/:id": <DossierUsager />, "/demandes": <DemandesUsager />,
-    "/partages": <Partages />, "/signalements": <SignalementsUsager />,
+    "/partages": <Partages />, "/signalements": <SignalementsUsager />, "/droits": <MesDroits />, "/famille": <Famille />,
   },
   agent: { "/": <BoiteAgent />, "/dossiers/:id": <DossierAgent />, "/demandes": <DemandesAgent /> },
   superviseur: {
     "/": <VueEnsemble />, "/validations": <Validations />, "/signalements": <SignalementsSuperviseur />, "/dossiers": <DossiersService />,
     "/dossiers/:id": <DossierAgent />, "/sous-traitance": <SousTraitance />,
+    "/formulaire": <EditeurFormulaire />, "/equipe": <Equipe />, "/droits": <DroitsStructure />,
   },
   ssi: { "/": <Securite />, "/comptes": <Comptes /> },
+  admin: { "/": <Structures /> },
 };
 
 function EcranChargement() {

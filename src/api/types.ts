@@ -1,6 +1,16 @@
-export type Role = "usager" | "agent" | "superviseur" | "ssi";
+export type Role = "usager" | "agent" | "superviseur" | "ssi" | "admin";
 
-export interface Champ { libelle: string; choix?: string[] }
+export type TypeChamp = "texte" | "texte_long" | "nombre" | "date" | "email" | "telephone" | "choix" | "oui_non";
+
+export interface Champ {
+  libelle: string;
+  type: TypeChamp;
+  requis: boolean;
+  choix?: string[];
+  aide?: string;
+  section?: string;
+  exemple?: string;
+}
 
 export interface Finalite {
   libelle: string;
@@ -14,6 +24,8 @@ export interface Regle {
   version: string;
   libelle: string;
   responsable: string;
+  description?: string;
+  categorie?: string;
   base_juridique: { type: string; libelle: string; reference: string };
   conservation_jours: number;
   champs: Record<string, Champ>;
@@ -39,6 +51,8 @@ export interface Config {
   comptes_demo: CompteDemo[];
   ia: boolean;
   soustraitant: string | null;
+  types_requete: Record<string, string>;
+  delai_requete_jours: number;
 }
 
 export interface Moi {
@@ -49,6 +63,10 @@ export interface Moi {
   temporaire_jusqu_au: number | null;
   doit_changer: boolean;
   compte_demo: boolean;
+  mineur: boolean;
+  tutelle: string | null;
+  tuteur: string | null;
+  enfants: string[];
 }
 
 export interface DemandeResumee { finalite: string; etat: EtatDemande; expire_le: number | null; valideur: string }
@@ -67,7 +85,45 @@ export interface Dossier {
   tentatives: number;
   activite: number | null;
   demandes: DemandeResumee[];
+  accord_parental: "en attente" | "accordé" | "refusé" | null;
+  titulaire: string | null;
 }
+
+export interface Requete {
+  id: number;
+  service: string;
+  pseudonyme: string;
+  type: string;
+  precision: string;
+  etat: "ouverte" | "traitée" | "refusée";
+  cree_le: number;
+  echeance: number;
+  reponse: string | null;
+  repondu_le: number | null;
+}
+
+export interface Tutelle {
+  mineur: boolean;
+  parent: string | null;
+  etat: string | null;
+  enfants: { id: number; identifiant: string; tutelle: string; cree_le: number;
+    dossiers: { id: string; service: string; statut: string; cree_le: number; accord_parental: string | null }[] }[];
+}
+
+export interface Formulaire {
+  actuel: Regle;
+  historique: { version: string; publie_le: number; publie_par: string }[];
+  dossiers_par_version: { version: string; n: number }[];
+}
+
+export interface Membre { id: number; identifiant: string; nom: string | null; role: Role; etat: string; derniere_connexion: number | null; en_attente: number; dossiers: number }
+
+export interface Structure {
+  service: string; libelle: string; responsable: string; categorie: string; description: string; version: string; versions: number;
+  champs: number; base_juridique: string; dossiers: number; agents: number; superviseurs: string | null;
+}
+
+export interface CompteCree { identifiant: string; mot_de_passe: string; jusqu_au: number }
 
 export type EtatDemande = "en attente" | "acceptée" | "rejetée" | "révoquée" | "expirée";
 

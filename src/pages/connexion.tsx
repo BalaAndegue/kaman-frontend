@@ -8,8 +8,10 @@ import { CLES, useConfig } from "../api/hooks";
 import type { CompteDemo } from "../api/types";
 import { LIBELLES_ROLE } from "../shell/navigation";
 import { Avatar, Bouton, Icone } from "../ui/base";
-import { TexteChamp } from "../ui/champ";
+import { Case, TexteChamp } from "../ui/champ";
 import { Logo } from "../ui/logo";
+import { Dialogue } from "../ui/surfaces";
+import { TexteConfidentialite } from "./famille";
 import { Tissu, graine } from "../ui/tissu";
 
 const RECITS: Record<string, string> = {
@@ -21,9 +23,13 @@ const RECITS: Record<string, string> = {
   daniel: "Agent de l'université : il attend l'accord d'Amina pour voir son nom.",
   esther: "Superviseure de l'université.",
   ines: "Administratrice sécurité : comptes, alertes, intégrité. Jamais le contenu.",
+  lina: "15 ans, fille d'Amina : son dossier au lycée attend l'accord de sa mère.",
+  marc: "Agent du lycée : il n'ouvre rien tant que le parent n'a pas donné son accord.",
+  rose: "Superviseure du lycée : elle publie et fait évoluer le formulaire du lycée.",
+  kaman: "Administration Kaman : affilie les structures, ne voit aucune donnée.",
 };
 
-function Cadre({ titre, sous, children, gauche }: { titre: string; sous: ReactNode; children: ReactNode; gauche?: ReactNode }) {
+function Cadre({ titre, sous, children, gauche, onConfidentialite }: { titre: string; sous: ReactNode; children: ReactNode; gauche?: ReactNode; onConfidentialite: () => void }) {
   return (
     <div className="flex min-h-dvh flex-col bg-[#f0f4f9]">
       <main className="flex flex-1 items-center justify-center p-0 sm:p-6">
@@ -42,7 +48,7 @@ function Cadre({ titre, sous, children, gauche }: { titre: string; sous: ReactNo
       </main>
       <footer className="flex flex-wrap justify-between gap-2 px-6 py-4 text-xs text-encre-2 sm:mx-auto sm:w-full sm:max-w-[1040px] sm:px-0">
         <span>Français (France)</span>
-        <span className="flex gap-6"><span>Hackathon Privacy et Sécurité 2026</span><span>Données fictives</span><span>Équipe Kaman</span></span>
+        <span className="flex gap-6"><button type="button" onClick={onConfidentialite} className="hover:underline">Confidentialité et cookies</button><span>Hackathon Privacy et Sécurité 2026</span><span>Données fictives</span><span>Équipe Kaman</span></span>
       </footer>
     </div>
   );
@@ -55,7 +61,10 @@ export function Connexion() {
   const [identifiant, setIdentifiant] = useState("");
   const [motDePasse, setMotDePasse] = useState("");
   const [confirmation, setConfirmation] = useState("");
+  const [mineur, setMineur] = useState(false);
+  const [tuteur, setTuteur] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
+  const [confidentialite, setConfidentialite] = useState(false);
   const [encours, setEncours] = useState<string | null>(null);
 
   const entrer = async (id: string, mdp: string) => {
@@ -76,7 +85,7 @@ export function Connexion() {
       if (motDePasse !== confirmation) return setErreur("Les deux mots de passe ne correspondent pas");
       setEncours("formulaire");
       try {
-        await envoyer("/inscription", { identifiant: identifiant.trim().toLowerCase(), mot_de_passe: motDePasse });
+        await envoyer("/inscription", { identifiant: identifiant.trim().toLowerCase(), mot_de_passe: motDePasse, mineur, tuteur: mineur ? tuteur.trim().toLowerCase() : null });
       } catch (err) {
         setEncours(null);
         return setErreur((err as Error).message);
@@ -86,8 +95,8 @@ export function Connexion() {
   };
 
   const comptes = config?.comptes_demo ?? [];
-  return (
-    <Cadre
+  return (<>
+    <Cadre onConfidentialite={() => setConfidentialite(true)}
       titre={mode === "connexion" ? "Connexion" : "Créer un compte"}
       sous={mode === "connexion" ? <>Utilisez votre compte Kaman.<br />Vos données restent les vôtres.</> : "Un identifiant, un mot de passe. Rien d'autre : nous ne demandons que le nécessaire."}
       gauche={
@@ -106,7 +115,12 @@ export function Connexion() {
           autoComplete={mode === "connexion" ? "current-password" : "new-password"} required minLength={mode === "inscription" ? 12 : undefined}
           aide={mode === "inscription" ? "12 caractères au moins. Une phrase est plus facile à retenir." : undefined} />
         {mode === "inscription" && (
-          <TexteChamp libelle="Confirmer le mot de passe" type="password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} autoComplete="new-password" required />
+          <>
+            <TexteChamp libelle="Confirmer le mot de passe" type="password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} autoComplete="new-password" required />
+            <Case coche={mineur} onChange={setMineur} aide="La loi n° 2024/017 (art. 9) exige l'accord d'un parent ou du représentant légal.">J'ai moins de 18 ans</Case>
+            {mineur && <TexteChamp libelle="Identifiant Kaman de mon parent" value={tuteur} onChange={(e) => setTuteur(e.target.value)} icone="family_restroom" autoCapitalize="none" required
+              aide="Il recevra une demande de rattachement et devra l'accepter." />}
+          </>
         )}
         <AnimatePresence>
           {erreur && (
@@ -140,12 +154,16 @@ export function Connexion() {
         </div>
       )}
     </Cadre>
-  );
+    <Dialogue ouvert={confidentialite} onFermer={() => setConfidentialite(false)} titre="Confidentialité et cookies" icone="cookie" large
+      actions={<Bouton onClick={() => setConfidentialite(false)}>J'ai compris</Bouton>}>
+      <TexteConfidentialite />
+    </Dialogue>
+  </>);
 }
 
 function CompteDemoBouton({ compte, onClick, encours }: { compte: CompteDemo; onClick: () => void; encours: boolean }) {
   const nom = compte.nom?.replace(/\s*\(.*\)$/, "") ?? compte.identifiant[0].toUpperCase() + compte.identifiant.slice(1);
-  const role = compte.role === "usager" ? "Usager" : `${LIBELLES_ROLE[compte.role]}${compte.service ? (compte.service === "mairie" ? " · Mairie" : " · Université") : ""}`;
+  const role = compte.role === "usager" ? "Usager" : `${LIBELLES_ROLE[compte.role]}${compte.service ? ` · ${({ mairie: "Mairie", universite: "Université", lycee: "Lycée" } as Record<string, string>)[compte.service] ?? compte.service}` : ""}`;
   return (
     <button onClick={onClick} disabled={encours} className={clsx("flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-encre/5", encours && "opacity-60")}>
       <Avatar nom={nom} taille={34} />

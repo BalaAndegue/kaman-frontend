@@ -5,12 +5,13 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { api } from "../api/client";
 import {
-  CLES, lireDossier, useAction, useConfig, useContenu, useDemandes, useDossiers, useJournal, usePartages, useSignalements,
+  CLES, lireDossier, useAction, useConfig, useContenu, useDemandes, useDossiers, useJournal, usePartages, useSignalements, useTutelle,
 } from "../api/hooks";
 import type { Config, Dossier, LigneJournal } from "../api/types";
 import { dateListe, dateLongue, pluriel, relatif } from "../lib/format";
 import { correspond, useCoquille } from "../shell/contextes";
-import { Avatar, Bouton, BoutonIcone, Carte, EnTete, Icone, LignesSquelette, Puce, Vide } from "../ui/base";
+import { Avatar, Bouton, BoutonIcone, Carte, EnTete, Encadre, Icone, LignesSquelette, Puce, Vide } from "../ui/base";
+import { StatistiquesUsager } from "./famille";
 import { BarreOutils, Ligne, Onglets, Panneau, paginer } from "../ui/liste";
 import { Confirmation } from "../ui/surfaces";
 import { Tissu, graine, octetsDe } from "../ui/tissu";
@@ -43,12 +44,14 @@ function LigneDossier({ d, config }: { d: Dossier; config: Config }) {
       nonLu={nouveau(d)}
       alerte={d.tentatives > 0}
       icone={<Icone nom={iconeService(d.service)} />}
-      avatar={<Avatar nom={libelleService(d.service)} icone={iconeService(d.service)} taille={40} fond={d.service === "mairie" ? "#0b57d0" : "#7b1fa2"} />}
+      avatar={<Avatar nom={libelleService(d.service)} icone={iconeService(d.service)} taille={40} fond={({ mairie: "#0b57d0", universite: "#7b1fa2", lycee: "#b06000" } as Record<string, string>)[d.service] ?? "#146c2e"} />}
       expediteur={libelleService(d.service)}
       sujet={lieu ? `${sujet} · ${lieu}` : sujet}
       extrait={resumeDossier(d)}
       puces={<>
         <Puce ton={d.statut === regle.statuts[0] ? "orange" : d.statut === "refusé" ? "rouge" : "bleu"}>{d.statut}</Puce>
+        {d.accord_parental === "en attente" && <Puce ton="orange" icone="family_restroom">accord parental attendu</Puce>}
+        {d.titulaire && <Puce ton="violet" icone="child_care">{d.titulaire}</Puce>}
         {d.demandes.some((x) => x.etat === "en attente" && x.valideur === "usager") && <Puce ton="violet" icone="key">à décider</Puce>}
       </>}
       date={dateListe(d.activite ?? d.cree_le)}
@@ -68,6 +71,8 @@ export function AccueilUsager() {
   const [signaler, setSignaler] = useState<LigneJournal | null>(null);
   const signalements = useSignalements();
   const premier = useContenu(dossiers.data?.[0]?.id);
+  const tutelle = useTutelle();
+  const accords = tutelle.data?.enfants.reduce((n, e) => n + (e.tutelle === "en attente" ? 1 : 0) + e.dossiers.filter((d) => d.accord_parental === "en attente").length, 0) ?? 0;
 
   const lignes = journal.data?.entrees ?? [];
   const lectures = lignes.filter(estLectureAutorisee).length;
@@ -101,6 +106,17 @@ export function AccueilUsager() {
         </div>
       </Carte>
 
+      {accords > 0 && (
+        <Link to="/famille" className="flex items-center gap-4 rounded-2xl bg-orange-pale px-5 py-4 text-encre hover:shadow-carte">
+          <Icone nom="family_restroom" taille={28} className="text-orange" />
+          <span className="min-w-0 flex-1"><b className="font-sans">Votre accord de parent est attendu</b><br />
+            <span className="text-sm text-encre-2">{pluriel(accords, "décision", "décisions")} pour un enfant rattaché : rien n'est traité sans vous.</span></span>
+          <Icone nom="chevron_right" />
+        </Link>
+      )}
+      {moi.mineur && moi.tutelle !== "acceptée" && (
+        <Encadre ton="orange" icone="family_restroom" titre="Rattachement à votre parent en attente">Vous pourrez déposer une demande dès que {moi.tuteur ?? "votre parent"} aura accepté le rattachement.</Encadre>
+      )}
       {aDecider.length > 0 && (
         <section>
           <h2 className="mb-2 flex items-center gap-2 px-2 font-sans text-base text-encre"><Icone nom="key" className="text-violet" />À décider</h2>
@@ -131,6 +147,8 @@ export function AccueilUsager() {
             action={<Bouton icone="edit" onClick={() => ouvrirRedaction()}>Nouvelle demande</Bouton>} />
         )}
       </Panneau>
+
+      <StatistiquesUsager />
 
       <Panneau>
         <div className="flex items-center justify-between px-4 pt-3 md:px-5">
