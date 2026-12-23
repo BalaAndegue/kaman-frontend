@@ -80,7 +80,8 @@ export function FenetreRedaction() {
 
   const moi = useMoi().data;
   const bloqueMineur = !!moi?.mineur && moi.tutelle !== "acceptée";
-  const complet = champs.every(([k, c]) => !erreurChamp(c, valeurs[k] ?? "")) && !bloqueMineur
+  const suspension = config?.suspendues?.[service];
+  const complet = champs.every(([k, c]) => !erreurChamp(c, valeurs[k] ?? "")) && !bloqueMineur && !suspension
     && (regle?.base_juridique.type !== "consentement" || consentement);
   const soumettre = async () => {
     setErreur(null);
@@ -139,6 +140,9 @@ export function FenetreRedaction() {
                 <div className="border-b border-ligne px-4 py-2.5 text-sm text-encre">{regle.libelle}</div>
 
                 <div className="space-y-5 px-4 pt-5 pb-4">
+                  {suspension && <Encadre ton="rouge" icone="pause_circle" titre="Cette structure est suspendue par l'administration Kaman">
+                    {suspension}. Elle ne reçoit plus de dossiers ; vos dossiers existants et vos droits restent accessibles.
+                  </Encadre>}
                   <Notice regle={regle} />
                   {moi?.mineur && (bloqueMineur
                     ? <Encadre ton="orange" icone="family_restroom" titre="Un parent doit d'abord accepter votre rattachement">

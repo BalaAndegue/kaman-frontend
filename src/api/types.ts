@@ -55,6 +55,7 @@ export interface Config {
   soustraitant: string | null;
   types_requete: Record<string, string>;
   delai_requete_jours: number;
+  suspendues: Record<string, string>;
 }
 
 export interface Moi {
@@ -69,6 +70,7 @@ export interface Moi {
   tutelle: string | null;
   tuteur: string | null;
   enfants: string[];
+  structure_suspendue: { motif: string; depuis: number } | null;
 }
 
 export interface DemandeResumee { finalite: string; etat: EtatDemande; expire_le: number | null; valideur: string }
@@ -123,6 +125,35 @@ export interface Membre { id: number; identifiant: string; nom: string | null; r
 export interface Structure {
   service: string; libelle: string; responsable: string; categorie: string; description: string; version: string; versions: number;
   champs: number; base_juridique: string; dossiers: number; agents: number; superviseurs: string | null;
+  suspension: Suspension | null;
+}
+
+export interface Suspension { motif: string; depuis: number; par: string }
+
+export interface FicheStructure {
+  service: string; libelle: string; responsable: string; categorie: string; description: string; version: string; base_juridique: string;
+  finalites: { id: string; libelle: string; champs: number; exceptionnel: boolean }[];
+  champs: number; sensibles: number; conservation_jours: number | null; sous_traitance: string[];
+  versions: { version: string; publie_le: number; publie_par: string }[];
+  equipe: { identifiant: string; nom: string | null; role: Role; etat: string; derniere_connexion: number | null }[];
+  statuts: { statut: string; n: number }[];
+  requetes: { ouvertes: number; en_retard: number; traitees: number };
+  signalements: { ouverts: number; total: number };
+  activite: { actes_7_jours: number; refus_7_jours: number; dernier: number | null };
+  lots: { envoye_le: number; protection: string }[];
+  suspension: Suspension | null;
+}
+
+export interface Sante {
+  integrite: { integre: boolean; entrees: number; rupture: number | null };
+  journal: number; actes_24_h: number; refus_24_h: number;
+  comptes: { role: Role; etat: string; n: number }[];
+  dossiers: number; structures: number; suspendues: number;
+  requetes: { ouvertes: number; en_retard: number };
+  signalements: { ouverts: number };
+  accords_parentaux_en_attente: number;
+  lots: { service: string; envoye_le: number; protection: string }[];
+  soustraitant: string | null; ia: boolean; hebergement: string; version: string;
 }
 
 export interface CompteCree { identifiant: string; mot_de_passe: string; jusqu_au: number }

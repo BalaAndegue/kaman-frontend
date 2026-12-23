@@ -10,6 +10,7 @@ auto_awesome
 auto_delete
 backpack
 badge
+bar_chart
 block
 cancel
 check
@@ -30,6 +31,7 @@ devices
 dns
 do_not_disturb_on
 domain
+domain_disabled
 download
 drafts
 dynamic_form
@@ -69,6 +71,7 @@ insights
 key
 label
 language
+link
 link_off
 list
 list_alt
@@ -83,10 +86,12 @@ mark_email_unread
 memory
 menu
 minimize
+monitor_heart
 more_vert
 open_in_full
 outgoing_mail
 password
+pause_circle
 pending
 pending_actions
 person
@@ -96,6 +101,7 @@ person_off
 person_search
 phone
 play_arrow
+play_circle
 policy
 preview
 progress_activity

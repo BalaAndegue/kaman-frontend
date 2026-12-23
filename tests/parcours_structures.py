@@ -95,6 +95,25 @@ async def main():
         await expect(n.get_by_text("Rattachement à votre parent en attente")).to_be_visible(timeout=15000); s("mineur inscrit, en attente"); await c.close()
         c,a=await ouvrir("amina"); await aller(a,"/famille"); await a.get_by_role("button",name="Je suis son parent").click()
         await expect(a.get_by_text("Rattachement accepté")).to_be_visible(); s("parent accepte le rattachement"); await c.close()
+        # 8. Administration : fiche d'une structure, suspension, santé de la plateforme
+        c,k=await ouvrir("kaman"); await k.get_by_role("link",name=re.compile("Fiche : Mairie")).click()
+        await expect(k.get_by_text("Formulaire en ligne : version")).to_be_visible(); await expect(k.get_by_text("Dossiers par statut")).to_be_visible()
+        assert "amina" not in (await k.locator("#contenu").inner_text()).lower()
+        dlg=k.get_by_role("dialog")
+        for _ in range(3):  # le premier clic peut tomber pendant l'animation d'entrée de la page
+            await k.get_by_role("button",name="Suspendre").click()
+            try: await expect(dlg).to_be_visible(timeout=3000); break
+            except AssertionError: pass
+        await dlg.get_by_label("Motif de la suspension").fill("Audit de conformité en cours"); await dlg.get_by_role("button",name="Suspendre").click()
+        await expect(k.get_by_text(re.compile("Suspendue depuis le"))).to_be_visible(); s("mairie suspendue")
+        cp,p_=await ctx_("paul"); await p_.goto(B); await p_.get_by_role("button",name=re.compile(r"^Paul\b.*·",re.I)).first.click()
+        await expect(p_.get_by_text("Structure suspendue par l'administration Kaman")).to_be_visible(timeout=15000); s("bandeau de suspension chez Paul"); await cp.close()
+        cs,so=await ouvrir("sophie"); await expect(so.get_by_text("Structure suspendue par l'administration Kaman")).to_be_visible()
+        await expect(so.get_by_text("Vous devez encore répondre aux demandes de droits")).to_be_visible(); s("Sophie garde les demandes de droits"); await cs.close()
+        ca,am=await ouvrir("amina"); await am.get_by_role("button",name="Nouvelle demande").first.click()
+        await expect(am.get_by_text("Cette structure est suspendue par l'administration Kaman")).to_be_visible(); s("dépôt fermé chez l'usager"); await ca.close()
+        await k.get_by_role("button",name="Réactiver").click(); await expect(k.get_by_role("button",name="Suspendre")).to_be_visible(); s("mairie réactivée")
+        await aller(k,"/sante"); await expect(k.get_by_text("Journal scellé intact")).to_be_visible(); await expect(k.get_by_text("Comptes par rôle")).to_be_visible(); s("santé de la plateforme"); await c.close()
         await nav.close()
     if err: sys.exit("Erreurs dans la console :\n" + "\n".join(err))
     print("Parcours structures : tout est conforme.")

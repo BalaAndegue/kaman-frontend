@@ -4,7 +4,7 @@ import { chiffrer, dechiffrer, maClePublique, type ValeurChiffree } from "../cry
 import { useAnnonce } from "../ui/surfaces";
 import { ErreurApi, envoyer, obtenir } from "./client";
 import type {
-  Formulaire, Membre, Requete, Structure, Tutelle,
+  FicheStructure, Formulaire, Membre, Requete, Sante, Structure, Tutelle,
   ApercuSsi, CompteSsi, Config, Contenu, Provenance, Demande, Dossier, Journal, Moi, Partage, ReponseIa, Signalement, SousTraitance,
 } from "./types";
 
@@ -25,6 +25,8 @@ export const CLES = {
   formulaire: ["formulaire"],
   equipe: ["equipe"],
   structures: ["structures"],
+  fiche: (service: string) => ["structures", service],
+  sante: ["sante"],
 } as const;
 
 const minute = 60_000;
@@ -82,6 +84,12 @@ export const useFormulaire = (actif = true) =>
 
 export const useEquipe = (actif = true) =>
   useQuery({ queryKey: CLES.equipe, queryFn: () => obtenir<Membre[]>("/equipe"), enabled: actif });
+
+export const useFicheStructure = (service: string) =>
+  useQuery({ queryKey: CLES.fiche(service), queryFn: () => obtenir<FicheStructure>(`/admin/structures/${service}`) });
+
+export const useSante = () =>
+  useQuery({ queryKey: CLES.sante, queryFn: () => obtenir<Sante>("/admin/sante"), refetchInterval: 30_000 });
 
 export const useStructures = (actif = true) =>
   useQuery({ queryKey: CLES.structures, queryFn: () => obtenir<Structure[]>("/admin/structures"), enabled: actif });

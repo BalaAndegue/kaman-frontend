@@ -9,7 +9,7 @@ import type { Role } from "./api/types";
 import { Connexion } from "./pages/connexion";
 import { Coquille } from "./shell/coquille";
 import { FournisseurCoquille } from "./shell/contextes";
-import { Bouton } from "./ui/base";
+import { Bouton, Vide } from "./ui/base";
 import { Garde } from "./ui/garde";
 import { Logo } from "./ui/logo";
 import { FournisseurAnnonces } from "./ui/surfaces";
@@ -46,6 +46,8 @@ const structure = () => import("./pages/structure");
 const famille = () => import("./pages/famille");
 const EditeurFormulaire = charger(structure, "EditeurFormulaire"), Equipe = charger(structure, "Equipe");
 const DroitsStructure = charger(structure, "DroitsStructure"), Structures = charger(structure, "Structures");
+const administration = () => import("./pages/administration");
+const FicheStructure = charger(administration, "FicheStructure"), SantePlateforme = charger(administration, "SantePlateforme");
 const Famille = charger(famille, "Famille"), MesDroits = charger(famille, "MesDroits"), Confidentialite = charger(famille, "Confidentialite");
 
 function AttentePage() {
@@ -77,8 +79,12 @@ const ROUTES: Record<Role, Record<string, ReactElement>> = {
     "/formulaire": <EditeurFormulaire />, "/equipe": <Equipe />, "/droits": <DroitsStructure />,
   },
   ssi: { "/": <Securite />, "/comptes": <Comptes /> },
-  admin: { "/": <Structures /> },
+  admin: { "/": <Structures />, "/structures/:service": <FicheStructure />, "/sante": <SantePlateforme /> },
 };
+
+function StructureSuspendue() {
+  return <Vide icone="pause_circle" titre="Votre structure est suspendue" texte="Aucun dossier ne peut être ouvert ni traité tant que l'administration Kaman ne l'a pas réactivée." />;
+}
 
 function EcranChargement() {
   return (
@@ -115,7 +121,9 @@ function Application() {
     if (moi.error instanceof ErreurApi && moi.error.statut >= 500) return <ErreurServeur message={moi.error.message} />;
     return <Connexion />;
   }
-  const routes = { ...COMMUNES, ...ROUTES[moi.data.role] };
+  const routes = moi.data.structure_suspendue
+    ? { "/confidentialite": <Confidentialite />, ...(moi.data.role === "superviseur" ? { "/": <DroitsStructure />, "/droits": <DroitsStructure /> } : { "/": <StructureSuspendue /> }) }
+    : { ...COMMUNES, ...ROUTES[moi.data.role] };
   return (
     <FournisseurCoquille>
       <Coquille>

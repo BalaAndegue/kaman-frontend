@@ -379,14 +379,16 @@ export function Structures() {
       {structures.isPending ? <LignesSquelette n={3} /> : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {liste.map((s) => (
-            <Carte key={s.service} className="flex flex-col p-5">
+            <Carte key={s.service} role="link" tabIndex={0} aria-label={`Fiche : ${s.libelle}`}
+              onClick={() => naviguer(`/structures/${s.service}`)} onKeyDown={(e) => { if (e.key === "Enter") naviguer(`/structures/${s.service}`); }}
+              className={clsx("flex cursor-pointer flex-col p-5 transition-shadow hover:shadow-carte", s.suspension && "ring-2 ring-rouge/40")}>
               <div className="flex items-start gap-3">
                 <span className="grid size-12 place-items-center rounded-2xl bg-bleu-fond text-bleu"><Icone nom={iconeStructure(s.service)} taille={26} /></span>
                 <div className="min-w-0 flex-1">
                   <p className="font-sans text-base text-encre">{s.libelle}</p>
                   <p className="text-xs text-encre-3">{s.responsable}{s.categorie ? ` · ${s.categorie}` : ""}</p>
                 </div>
-                <Puce ton="vert">v{s.version}</Puce>
+                {s.suspension ? <Puce ton="rouge" icone="pause_circle">suspendue</Puce> : <Puce ton="vert">v{s.version}</Puce>}
               </div>
               {s.description && <p className="mt-3 text-sm text-encre-2">{s.description}</p>}
               <div className="mt-4 grid grid-cols-3 gap-2 text-center">

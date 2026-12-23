@@ -8,14 +8,14 @@ import { NavLink, useLocation, useNavigate } from "react-router";
 import { envoyer, transportActuel } from "../api/client";
 import { oublierSession, useApercuSsi, useConfig, useDemandes, useDossiers, useMoi, useRequetes, useSignalements, useTutelle } from "../api/hooks";
 import type { Moi } from "../api/types";
-import { minuteur } from "../lib/format";
+import { dateLongue, minuteur } from "../lib/format";
 import { useMinuteur } from "../lib/temps";
 import { Avatar, Bouton, BoutonIcone, Bulle, Icone } from "../ui/base";
 import { Marque } from "../ui/logo";
 import { useAnnonce } from "../ui/surfaces";
 import { PanneauAssistant, PanneauProtection } from "./panneaux";
 import { useCoquille } from "./contextes";
-import { ACTION_PRINCIPALE, LIBELLES_ROLE, NAVIGATION, type EntreeNav } from "./navigation";
+import { ACTION_PRINCIPALE, CHEMINS_SUSPENSION, LIBELLES_ROLE, NAVIGATION, type EntreeNav } from "./navigation";
 import { FenetreRedaction } from "./redaction";
 
 const ContexteMoi = createContext<Moi | null>(null);
@@ -62,6 +62,7 @@ function CoquilleConnectee({ moi, children }: { moi: Moi; children: ReactNode })
         </nav>
         <main id="contenu" className="relative min-w-0 flex-1 overflow-y-auto md:pr-4 md:pb-4 lg:pr-0">
           <BandeauTemporaire moi={moi} />
+          <BandeauSuspension moi={moi} />
           <AnimatePresence mode="wait">
             <motion.div
               key={lieu.pathname}
@@ -224,9 +225,10 @@ function Profil({ moi, petit }: { moi: Moi; petit?: boolean }) {
 
 function useCompteurs(moi: Moi) {
   const r = moi.role;
-  const dossiers = useDossiers(r === "usager" || r === "agent");
-  const demandes = useDemandes(r !== "ssi" && r !== "admin");
-  const signalements = useSignalements(r === "superviseur");
+  const actif = !moi.structure_suspendue;  // structure suspendue : le serveur refuse ces listes au personnel
+  const dossiers = useDossiers((r === "usager" || r === "agent") && actif);
+  const demandes = useDemandes(r !== "ssi" && r !== "admin" && actif);
+  const signalements = useSignalements(r === "superviseur" && actif);
   const apercu = useApercuSsi(r === "ssi");
   const requetes = useRequetes(r === "superviseur");
   const tutelle = useTutelle(r === "usager");
@@ -249,7 +251,8 @@ function useCompteurs(moi: Moi) {
 function Navigation({ moi, replie, mobile }: { moi: Moi; replie: boolean; mobile?: boolean }) {
   const config = useConfig().data;
   const compteurs = useCompteurs(moi);
-  const entrees = NAVIGATION[moi.role].filter((e) => e === "-" || !e.demo || config?.demo);
+  const entrees = NAVIGATION[moi.role].filter((e) => e === "-" || !e.demo || config?.demo)
+    .filter((e) => !moi.structure_suspendue || (e !== "-" && CHEMINS_SUSPENSION.includes(e.chemin)));
   return (
     <>
       <div className={clsx("pt-2 pb-4", replie ? "px-2" : "pl-2")}>
@@ -294,7 +297,7 @@ function LienNav({ entree, replie, compteur, mobile }: { entree: EntreeNav; repl
 function useActionPrincipale(moi: Moi) {
   const { ouvrirRedaction } = useCoquille();
   const naviguer = useNavigate();
-  const dossiers = useDossiers(moi.role === "agent");
+  const dossiers = useDossiers(moi.role === "agent" && !moi.structure_suspendue);
   const regles = useConfig().data?.regles;
   return () => {
     if (moi.role === "usager") return ouvrirRedaction();
@@ -310,6 +313,11 @@ function useActionPrincipale(moi: Moi) {
 }
 
 function ActionPrincipale({ moi, replie }: { moi: Moi; replie: boolean }) {
+  if (moi.structure_suspendue) return null;
+  return <BoutonActionPrincipale moi={moi} replie={replie} />;
+}
+
+function BoutonActionPrincipale({ moi, replie }: { moi: Moi; replie: boolean }) {
   const action = ACTION_PRINCIPALE[moi.role];
   const faire = useActionPrincipale(moi);
   const bouton = (
@@ -360,6 +368,20 @@ function RailOutils({ moi }: { moi: Moi }) {
   );
 }
 
+function BandeauSuspension({ moi }: { moi: Moi }) {
+  const s = moi.structure_suspendue;
+  if (!s) return null;
+  return (
+    <div role="alert" className="sticky top-0 z-10 mb-3 flex flex-wrap items-center gap-3 rounded-2xl bg-rouge-pale px-4 py-3 text-sm text-rouge-encre">
+      <Icone nom="pause_circle" taille={22} />
+      <p className="min-w-0 flex-1">
+        <span className="font-medium">Structure suspendue par l'administration Kaman</span> depuis le {dateLongue(s.depuis)} : {s.motif}.
+        Plus aucun dossier ne peut être ouvert ni traité. {moi.role === "superviseur" ? "Vous devez encore répondre aux demandes de droits des usagers." : ""}
+      </p>
+    </div>
+  );
+}
+
 function BandeauTemporaire({ moi }: { moi: Moi }) {
   const reste = useMinuteur(moi.temporaire_jusqu_au);
   const naviguer = useNavigate();
@@ -377,6 +399,11 @@ function BandeauTemporaire({ moi }: { moi: Moi }) {
 }
 
 function ActionFlottante({ moi }: { moi: Moi }) {
+  if (moi.structure_suspendue) return null;
+  return <BoutonFlottant moi={moi} />;
+}
+
+function BoutonFlottant({ moi }: { moi: Moi }) {
   const action = ACTION_PRINCIPALE[moi.role];
   const faire = useActionPrincipale(moi);
   const { redaction } = useCoquille();

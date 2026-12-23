@@ -57,12 +57,16 @@ export const NAVIGATION: Record<Role, (EntreeNav | "-")[]> = {
   ],
   admin: [
     { chemin: "/", icone: "domain", libelle: "Structures affiliées" },
+    { chemin: "/sante", icone: "monitor_heart", libelle: "Santé de la plateforme" },
     { chemin: "/journal", icone: "receipt_long", libelle: "Journal" },
     "-",
     { chemin: "/confidentialite", icone: "cookie", libelle: "Confidentialité" },
     { chemin: "/compte", icone: "manage_accounts", libelle: "Mon compte" },
   ],
 };
+
+/** Ce qui reste ouvert au personnel d'une structure suspendue : répondre aux droits des usagers. */
+export const CHEMINS_SUSPENSION = ["/droits", "/confidentialite"];
 
 export const LIBELLES_ROLE: Record<string, string> = {
   usager: "Usager", agent: "Agent", superviseur: "Superviseur", ssi: "Administrateur sécurité", admin: "Administration Kaman",
